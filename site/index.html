@@ -233,6 +233,43 @@ ol.click li::marker{color:var(--muted);font-weight:600}
 .keynew{display:flex;flex-direction:column;gap:10px;border:1px solid var(--ink);border-radius:10px;padding:14px 16px;background:var(--soft)}
 .okmsg{font-weight:700;font-size:15px}
 .keynew pre.code{background:var(--panel);user-select:all;word-break:break-all;white-space:pre-wrap}
+.page.wide{max-width:1280px}
+.page>*{flex:none}          /* 긴 화면에서 카드가 세로로 눌리지 않게 */
+.filters{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.adm-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.scard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.scard h3{margin:0;font-size:13px;color:var(--muted);font-weight:600}
+.scard .nums{display:flex;gap:16px}
+.scard .nums div{display:flex;flex-direction:column}
+.scard .nums b{font-size:26px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1}
+.scard .nums span{font-size:11.5px;color:var(--muted)}
+.scard .nums .bad b{text-decoration:underline;text-underline-offset:4px}
+.chk{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;color:var(--ink-2);cursor:pointer}
+.chk input{width:16px;height:16px;accent-color:var(--ink)}
+.pill{display:inline-flex;gap:4px;align-items:center;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
+.pill.ok{border:1px solid var(--line-strong);color:var(--ink-2);font-weight:500}
+.pill.late{background:var(--hover);color:var(--ink);border:1px solid var(--line-strong)}
+.pill.stopped,.pill.none{background:var(--ink);color:var(--on-ink)}
+table.adm{border-collapse:collapse;width:100%}
+table.adm th,table.adm td{padding:9px 14px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:left;font-size:13px;vertical-align:top}
+table.adm th{background:var(--soft);cursor:default;position:static;font-size:12.5px}
+table.adm td small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+table.adm tr.off td{color:var(--muted)}
+table.adm td.miss{white-space:normal;min-width:200px;color:var(--ink-2);font-size:12.5px;line-height:1.7}
+table.adm td.miss b{font-weight:650;color:var(--ink)}
+table.adm td.miss .gap{display:inline-block;margin:0 6px 2px 0;padding:0 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel);white-space:nowrap}
+table.adm td.miss .gap i{font-style:normal;color:var(--muted);margin-left:5px}
+table.adm td.miss details.more{display:inline}
+table.adm td.miss details.more summary{display:inline;cursor:pointer;color:var(--muted)}
+table.grid th,table.grid td{padding:6px 4px;text-align:center}
+table.grid th:first-child,table.grid td:first-child{text-align:left;padding-left:14px;padding-right:14px;position:sticky;left:0;background:var(--panel)}
+table.grid th:first-child{background:var(--soft)}
+table.grid th.we{color:var(--muted)}
+table.grid th.td{background:var(--hover)}
+.sq{display:inline-block;width:15px;height:15px;border-radius:4px;background:var(--ink);vertical-align:middle}
+.gx{font-weight:800;font-size:15px}
+.gd{color:var(--line-strong)}
+.gn{font-variant-numeric:tabular-nums;font-size:12px}
 .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--ink);color:var(--on-ink);padding:9px 16px;border-radius:99px;font-weight:550;font-size:13px;opacity:0;pointer-events:none;transition:opacity .18s}
 .toast.on{opacity:1}
 #boot{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;z-index:20;color:var(--muted)}
@@ -252,6 +289,7 @@ ol.click li::marker{color:var(--muted);font-weight:600}
   <a href="#/query" id="n-query">쿼리</a>
   <a href="#/saved" id="n-saved">저장한 쿼리</a>
   <a href="#/data" id="n-data">데이터·API</a>
+  <a href="#/admin" id="n-admin">관리</a>
   <button class="btn" id="newQ" style="margin-left:10px" title="새 쿼리 만들기 (빈 에디터)">＋ 새 쿼리</button>
   <span class="sp"></span>
   <button class="loadst" id="loadSt" hidden aria-live="polite" title="데이터 적재 상태 보기"></button>
@@ -372,6 +410,26 @@ ol.click li::marker{color:var(--muted);font-weight:600}
   </div>
 </section>
 
+<!-- 관리 -->
+<section class="view" id="v-admin">
+  <div class="page wide">
+    <div><h1>관리</h1><p id="admMeta"></p></div>
+    <div class="note" id="admNote" hidden></div>
+    <div class="adm-cards" id="admCards"></div>
+    <div class="filters">
+      <label class="chk"><input type="checkbox" id="admActive" checked>활동 중인 상담원만</label>
+      <label class="chk"><input type="checkbox" id="admProblem">문제 있는 것만</label>
+    </div>
+    <div class="card" style="overflow:auto"><table class="adm" id="admTable"></table></div>
+    <div>
+      <h2>날짜별 업로드 (최근 14일)</h2>
+      <div class="seg" role="tablist" style="margin-bottom:10px"><button role="tab" id="gk-calls" aria-selected="true">콜로그</button><button role="tab" id="gk-sms" aria-selected="false">문자</button><button role="tab" id="gk-rec" aria-selected="false">녹취</button></div>
+      <div class="card" style="overflow:auto"><table class="adm grid" id="admGrid"></table></div>
+      <p class="hint" style="margin-top:10px">■ 올라옴 &nbsp; ✕ 빠진 날 &nbsp; · 해당 없음(입사·첫 업로드 전, 퇴사 후, 오늘 진행 중, 녹취는 주말). 폰 앱이 매시간 백업 파일을 올려서, 파일이 없는 날은 업로드가 끊긴 날이에요. 녹취는 건수를 보여요.</p>
+    </div>
+  </div>
+</section>
+
 <div class="drawer-bg" id="drawerBg" hidden></div>
 <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dwTitle" hidden>
   <div class="dw-head"><h2 id="dwTitle"></h2><button class="icon" id="dwClose" aria-label="닫기"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -480,10 +538,11 @@ $("theme").onclick = () => { const n = THEMES[(THEMES.indexOf(store.get("miso.th
 /* ---------- 라우팅 ---------- */
 function route() {
   const r = (location.hash.replace("#/", "") || "query").split("/")[0];
-  const name = ["query", "saved", "data"].includes(r) ? r : "query";
-  for (const n of ["query", "saved", "data"]) { $("v-" + n).classList.toggle("on", n === name); const a = $("n-" + n); n === name ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); }
+  const name = ["query", "saved", "data", "admin"].includes(r) ? r : "query";
+  for (const n of ["query", "saved", "data", "admin"]) { $("v-" + n).classList.toggle("on", n === name); const a = $("n-" + n); n === name ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); }
   if (name === "saved") drawSaved();
   if (name === "data") drawData();
+  if (name === "admin") loadUploads().then(drawAdmin);
 }
 window.addEventListener("hashchange", route);
 
@@ -842,6 +901,59 @@ $("importSaved").onclick = async () => {
     drawSaved(); drawFavs(); toast(`${add.length}개 가져왔어요`);
   } catch { toast("가져올 수 있는 형식이 아니에요"); }
 };
+
+/* ---------- 관리: 업로드 현황 ---------- */
+let uploads = null, gridKind = "calls";
+async function loadUploads() { try { const r = await fetch("data/uploads.json", { cache: "no-store" }); uploads = r.ok ? await r.json() : null; } catch { uploads = null; } }
+const ST = { ok: ["✓", "정상"], late: ["!", "지연"], stopped: ["✕", "중단"], none: ["✕", "없음"] };
+const pill = st => `<span class="pill ${st}">${ST[st][0]} ${ST[st][1]}</span>`;
+const mdate = d => d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : "";
+const dowK = d => "일월화수목금토"[new Date(d + "T00:00:00").getDay()];
+const KIND = { calls: "콜로그", sms: "문자", rec: "녹취" };
+function rangesOf(list) {                       // ["11-22","11-23","11-25"] → "11/22~11/23, 11/25"
+  const out = []; let i = 0;
+  while (i < list.length) { let j = i; while (j + 1 < list.length && (new Date(list[j + 1]) - new Date(list[j])) === 86400000) j++; out.push(i === j ? mdate(list[i]) : `${mdate(list[i])}~${mdate(list[j])}`); i = j + 1; }
+  return out.join(", ");
+}
+const hasProblem = a => ["calls", "sms", "rec"].some(k => a[k].state !== "ok" || a[k].missing.length);
+function drawAdmin() {
+  const meta = $("admMeta"), note = $("admNote");
+  if (!uploads) { meta.textContent = ""; note.hidden = false; note.textContent = "아직 업로드 현황이 없어요. 다음 일일 적재(매일 오전 8시) 뒤에 생겨요."; $("admCards").innerHTML = ""; $("admTable").innerHTML = ""; $("admGrid").innerHTML = ""; return; }
+  meta.textContent = `점검 ${fmtT(uploads.generated_at)} · 기준일(어제) ${uploads.yesterday} · 폰이 올리는 콜로그·문자 백업과 녹취를 점검해요`;
+  const stale = (Date.now() - new Date(uploads.generated_at.replace(" ", "T")).getTime()) / 3600e3 > 26;
+  note.hidden = !stale; if (stale) note.textContent = "점검한 지 26시간이 넘었어요. 오늘 아침 일일 적재가 실행되지 않았을 수 있어요(맨 위 적재 상태도 확인하세요).";
+  const act = $("admActive").checked, prob = $("admProblem").checked;
+  const base = uploads.agents.filter(a => a.active);
+  $("admCards").innerHTML = ["calls", "sms", "rec"].map(k => {
+    const c = { ok: 0, late: 0, stopped: 0, none: 0 }; base.forEach(a => c[a[k].state]++);
+    return `<div class="scard"><h3>${KIND[k]} (활동 ${base.length}명)</h3><div class="nums"><div><b>${c.ok}</b><span>정상</span></div><div class="${c.late ? "bad" : ""}"><b>${c.late}</b><span>지연</span></div><div class="${c.stopped ? "bad" : ""}"><b>${c.stopped}</b><span>중단</span></div><div class="${c.none ? "bad" : ""}"><b>${c.none}</b><span>없음</span></div></div></div>`;
+  }).join("");
+  const rows = uploads.agents.filter(a => (!act || a.active) && (!prob || hasProblem(a)));
+  const lastTxt = (x, withData) => `${pill(x.state)}<small>${x.last ? "마지막 " + fmtT(x.last) : "올라온 파일 없음"}${x.incomplete_latest ? " · 최신 파일이 불완전" : ""}</small>`;
+  const gapTxt = g => g.from === g.to ? mdate(g.from) : `${mdate(g.from)}~${mdate(g.to)}`;
+  const miss = a => ["calls", "sms", "rec"].map(k => {
+    const h = a[k].history; if (!h || h.since === null) return "";
+    if (!h.gaps.length) return `<div><b>${KIND[k]}</b> <span class="mut">빠진 기간 없음 (${mdate(h.since)}~)</span></div>`;
+    const gs = h.gaps.slice().reverse(), shown = gs.slice(0, 3), rest = gs.slice(3);          // 최근 순
+    const li = g => `<span class="gap">${html(gapTxt(g))}<i>${g.days}일</i></span>`;
+    const more = rest.length ? ` <details class="more"><summary>외 ${rest.length}건</summary>${rest.map(li).join("")}</details>` : "";
+    return `<div><b>${KIND[k]}</b> ${shown.map(li).join("")}${more}<span class="mut"> · 총 ${h.missing_days}일 · 업로드율 ${h.rate}% · 가장 긴 ${h.longest}일${h.ongoing ? "" : ""}</span>${h.ongoing ? ` <span class="pill stopped">진행 중</span>` : ""}</div>`;
+  }).join("") || `<span class="mut">없음</span>`;
+  $("admTable").innerHTML = `<thead><tr><th>상담원</th><th>콜로그</th><th>문자</th><th>녹취</th><th>빠진 기간 (전체 이력, 최근 순)</th></tr></thead><tbody>` +
+    (rows.length ? rows.map(a => `<tr class="${a.active ? "" : "off"}"><td><b>${html(a.name)}</b><small>${html([a.team, a.active ? "" : "비활동"].filter(Boolean).join(" · "))}</small></td><td>${lastTxt(a.calls)}</td><td>${lastTxt(a.sms)}</td><td>${lastTxt(a.rec)}</td><td class="miss">${miss(a)}</td></tr>`).join("")
+      : `<tr><td colspan="5" class="empty">조건에 맞는 상담원이 없어요.</td></tr>`) + `</tbody>`;
+  const k = gridKind, dates = uploads.dates;
+  const cell = (a, d) => {
+    const x = a[k], n = x.by_date[d] || 0;
+    if (k === "rec") return n ? `<span class="gn">${n}</span>` : x.missing.includes(d) ? `<span class="gx" title="평일인데 녹취 0건">✕</span>` : `<span class="gd">·</span>`;
+    return n ? `<span class="sq" title="파일 ${n}개"></span>` : x.missing.includes(d) ? `<span class="gx" title="업로드 없음">✕</span>` : `<span class="gd">·</span>`;
+  };
+  $("admGrid").innerHTML = `<thead><tr><th>상담원</th>${dates.map(d => `<th class="${["일", "토"].includes(dowK(d)) ? "we" : ""} ${d === uploads.today ? "td" : ""}">${mdate(d)}<br><small style="color:var(--muted)">${d === uploads.today ? "오늘" : dowK(d)}</small></th>`).join("")}</tr></thead><tbody>` +
+    rows.map(a => `<tr class="${a.active ? "" : "off"}"><td><b>${html(a.name)}</b></td>${dates.map(d => `<td title="${html(a.name)} ${d}">${cell(a, d)}</td>`).join("")}</tr>`).join("") + `</tbody>`;
+  for (const kk of ["calls", "sms", "rec"]) $("gk-" + kk).setAttribute("aria-selected", kk === gridKind);
+}
+$("admActive").onchange = $("admProblem").onchange = () => drawAdmin();
+for (const kk of ["calls", "sms", "rec"]) $("gk-" + kk).onclick = () => { gridKind = kk; drawAdmin(); };
 
 /* ---------- 데이터·API ---------- */
 function drawData() {
