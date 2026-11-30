@@ -13,8 +13,13 @@ LOGDIR="$ROOT/data/logs"; mkdir -p "$LOGDIR"
 TODAY="$(date +%F)"; YDAY="$(date -v-1d +%F)"
 LOG="$LOGDIR/daily_$TODAY.log"
 FAILED=()
-step() { local name="$1"; shift; echo "[$(date +%T)] ▶ $name"; "$@"; local rc=$?
+STEPDIR="$(mktemp -d)"; N=0
+# 단계를 실행하고 결과(이름·종료 코드·출력·걸린 초)를 STEPDIR 에 남긴다. 웹 우측 상단의 적재 상태(status.json)가 이걸 읽는다.
+step() { local name="$1"; shift; N=$((N+1)); local id; id="$(printf '%02d' $N)"; local t0; t0="$(date +%s)"
+  echo "[$(date +%T)] ▶ $name"; "$@" > "$STEPDIR/$id.out" 2>&1; local rc=$?; cat "$STEPDIR/$id.out"
+  printf '%s' "$name" > "$STEPDIR/$id.name"; echo "$rc" > "$STEPDIR/$id.rc"; echo $(( $(date +%s) - t0 )) > "$STEPDIR/$id.sec"
   if [ $rc -eq 0 ]; then echo "[$(date +%T)] ✓ $name"; else echo "[$(date +%T)] ✗ $name (종료코드 $rc)"; FAILED+=("$name"); fi; }
+baekmega() { bash "$ROOT/scripts/daily_baekmega.sh"; local rc=$?; [ $rc -ne 0 ] && tail -n 6 "$LOGDIR/baekmega_$TODAY.log"; return $rc; }
 snapshot() {
   local d="$ROOT/data/snapshots/$YDAY"; mkdir -p "$d" && cp "$ROOT"/site/data/*.parquet "$ROOT"/site/data/manifest.json "$d"/ \
     && echo "복사본: $d ($(du -sh "$d" | cut -f1))"
@@ -23,8 +28,9 @@ snapshot() {
 {
   echo "===== $(date '+%F %T') 일일 적재 (기준일: 어제 $YDAY) ====="
   cd "$ROOT" || exit 1
-  step "백메가 접수 적재" bash "$ROOT/scripts/daily_baekmega.sh"
+  step "백메가 접수 적재" baekmega
   step "드라이브 통화·문자·녹취 적재" caffeinate -i "$PY" -W ignore -m scripts.load_drive_logs
+  "$PY" -m scripts.write_status "$STEPDIR" "$YDAY" "$ROOT/site/data/status.json"   # 웹 우측 상단에 보일 적재 상태(배포에 같이 올라간다)
   step "공유 데이터 만들기·웹 배포" env PY="$PY" caffeinate -i bash "$ROOT/scripts/publish_site.sh"
   step "날짜별 복사본 보관" snapshot
   if [ ${#FAILED[@]} -gt 0 ]; then

@@ -14,4 +14,6 @@ LOG="$ROOT/data/logs/baekmega_$(date +%F).log"
   echo "파일: $(basename "$F") ($(stat -f '%Sm' -t '%F %T' "$F"))"
   cd "$ROOT" && CTI_DB="$ROOT/data/real.db" "$PY" -W ignore -m scripts.load_baekmega "$F"
 } >> "$LOG" 2>&1
+RC=$?
 find "$ROOT/data/logs" -name 'baekmega_*.log' -mtime +30 -delete
+exit $RC

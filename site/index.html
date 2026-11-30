@@ -40,6 +40,15 @@ button,input,select,textarea{font:inherit;color:inherit}
 .nav a[aria-current="page"]{color:var(--ink);background:var(--soft)}
 .nav .sp{flex:1}
 .nav .meta{color:var(--muted);font-size:12.5px;margin-right:10px}
+.loadst{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:99px;font-size:12.5px;color:var(--muted);max-width:min(58vw,680px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:6px}
+.loadst:hover{background:var(--soft);color:var(--ink)}
+.loadst.bad{background:var(--ink);color:var(--on-ink);font-weight:600}
+.loadst.bad:hover{background:var(--ink);color:var(--on-ink);opacity:.9}
+.loadst:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.steps-l{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px}
+.steps-l>div{display:grid;grid-template-columns:22px 1fr auto;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line);align-items:start}
+.steps-l>div:last-child{border-bottom:0}
+.steps-l .why{grid-column:2/4;color:var(--ink-2);font-size:12.5px;font-family:var(--mono);word-break:break-word}
 .icon{all:unset;cursor:pointer;width:32px;height:32px;display:grid;place-items:center;border-radius:6px;color:var(--muted)}
 .icon:hover{background:var(--soft);color:var(--ink)}
 .icon:focus-visible{outline:2px solid var(--ink)}
@@ -232,7 +241,7 @@ ol.click li::marker{color:var(--muted);font-weight:600}
 @keyframes s{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion: reduce){.spin{animation:none}.toast{transition:none}}
 @media(max-width:560px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.steps3>li{grid-template-columns:1fr}}
-@media(max-width:860px){.saved{grid-template-columns:1fr}.folders{border-right:0;border-bottom:1px solid var(--line);max-height:220px}#v-query.on{grid-template-columns:1fr}aside{max-height:210px;border-right:0;border-bottom:1px solid var(--line)}.nav .meta{display:none}}
+@media(max-width:860px){.loadst{max-width:44vw}.saved{grid-template-columns:1fr}.folders{border-right:0;border-bottom:1px solid var(--line);max-height:220px}#v-query.on{grid-template-columns:1fr}aside{max-height:210px;border-right:0;border-bottom:1px solid var(--line)}.nav .meta{display:none}}
 </style>
 </head>
 <body>
@@ -245,7 +254,7 @@ ol.click li::marker{color:var(--muted);font-weight:600}
   <a href="#/data" id="n-data">데이터·API</a>
   <button class="btn" id="newQ" style="margin-left:10px" title="새 쿼리 만들기 (빈 에디터)">＋ 새 쿼리</button>
   <span class="sp"></span>
-  <span class="meta" id="built"></span>
+  <button class="loadst" id="loadSt" hidden aria-live="polite" title="데이터 적재 상태 보기"></button>
   <span class="meta" id="who" hidden></span>
   <button class="btn text" id="logout" hidden>로그아웃</button>
   <button class="icon" id="theme" title="화면 모드 바꾸기" aria-label="화면 모드 바꾸기">
@@ -384,6 +393,41 @@ let res = { cols: [], rows: [], ms: 0 }, sortCol = -1, sortDir = 1, shown = 500,
 
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 1800); }
 
+/* ---------- 데이터 적재 상태 (우측 상단) ---------- */
+let loadStatus = null;
+const fmtT = t => { const m = /(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(t || ""); return m ? `${+m[2]}/${+m[3]} ${m[4]}:${m[5]}` : (t || ""); };
+async function loadLoadStatus() {
+  try { const r = await fetch("data/status.json", { cache: "no-store" }); loadStatus = r.ok ? await r.json() : null; } catch { loadStatus = null; }
+  drawLoadStatus();
+}
+function loadState() {                       // ok(정상) | failed(이번 적재 실패) | stale(오늘 적재가 안 돌았음)
+  const st = loadStatus; if (!st) return null;
+  const hours = (Date.now() - new Date(st.ran_at.replace(" ", "T")).getTime()) / 3600e3;
+  return !st.ok ? "failed" : hours > 26 ? "stale" : "ok";
+}
+function drawLoadStatus() {
+  const b = $("loadSt"), st = loadStatus, state = loadState();
+  if (!st) { const t = manifest && manifest.built_at; b.hidden = !t; b.className = "loadst"; b.textContent = t ? "데이터 " + fmtT(t) : ""; return; }   // 상태 파일이 없는 예전 배포
+  b.hidden = false;
+  if (state === "failed") {
+    const why = st.failed.map(f => `${f.name}: ${f.reason}`).join(" / ");
+    b.className = "loadst bad"; b.textContent = `✕ 마지막 데이터 적재 ${fmtT(st.ran_at)} 실패 · ${st.failed[0].reason}`; b.title = why;
+  } else if (state === "stale") {
+    b.className = "loadst bad"; b.textContent = `✕ 갱신 지연 · 마지막 데이터 적재 ${fmtT(st.ran_at)}`; b.title = "오늘 아침 적재가 실행되지 않았어요. 맥이 꺼져 있었을 수 있어요.";
+  } else { b.className = "loadst"; b.textContent = `✓ 마지막 데이터 적재 ${fmtT(st.ran_at)}`; b.title = "눌러서 자세히 보기"; }
+}
+$("loadSt").onclick = () => {
+  const st = loadStatus; if (!st) return; lastFocus = document.activeElement;
+  const state = loadState(), label = { ok: "정상", failed: "실패", stale: "갱신 지연" }[state];
+  $("dwTitle").innerHTML = `<span>데이터 적재 상태</span><small>${html(label)}</small>`;
+  $("dwBody").innerHTML = `<div class="stats"><div><span>마지막 적재</span><b style="white-space:nowrap">${html(fmtT(st.ran_at))}</b></div><div><span>데이터 기준일</span><b style="white-space:nowrap">${html(st.data_through || "-")}</b></div><div><span>마지막 성공</span><b style="white-space:nowrap">${html(fmtT(st.last_ok_at) || "-")}</b></div><div><span>결과</span><b>${html(label)}</b></div></div>` +
+    (state === "stale" ? `<div class="note">오늘 아침 적재가 실행되지 않았어요. 맥이 꺼져 있었거나 작업이 멈췄을 수 있어요. 화면의 데이터는 마지막 적재 시점의 것이에요.</div>` : "") +
+    (state === "failed" ? `<div class="note">이번 적재에서 실패한 단계가 있어요. 화면의 일부 데이터는 이전 적재의 것일 수 있어요.</div>` : "") +
+    `<h4>단계별 결과</h4><div class="steps-l">` + st.steps.map(x => `<div><span>${x.ok ? "✓" : "✕"}</span><b style="font-weight:${x.ok ? 500 : 700}">${html(x.name)}</b><span class="mut">${x.seconds}초</span>${x.ok ? "" : `<div class="why">${html(x.reason || "")}</div>`}</div>`).join("") + `</div>` +
+    `<p class="hint">매일 오전 8시에 어제까지의 데이터를 적재해요. 백메가 접수는 전날 11:20까지의 내용이에요.</p>`;
+  $("drawerBg").hidden = false; $("drawer").hidden = false; $("dwClose").focus();
+};
+
 /* ---------- 로그인 정보 ---------- */
 const toLogin = () => { location.href = "/login?next=" + encodeURIComponent(location.pathname + location.hash); };
 async function loadMe() {
@@ -423,7 +467,7 @@ async function boot() {
     await db.registerFileURL(`${t}.parquet`, new URL(`data/${t}.parquet`, location.href).href, duckdb.DuckDBDataProtocol.HTTP, false);
     await conn.query(`CREATE OR REPLACE VIEW ${q(t)} AS SELECT * FROM read_parquet('${t}.parquet')`);
   }
-  $("built").textContent = "데이터 " + manifest.built_at.slice(0, 16);
+  loadLoadStatus(); setInterval(loadLoadStatus, 600000);   // 적재 상태(우측 상단)
   $("boot").remove();
 }
 
