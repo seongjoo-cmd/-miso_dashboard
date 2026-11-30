@@ -17,7 +17,10 @@ class FakeHubspot:
 
     def __init__(self, page=100):
         self.page, self.calls = page, []
-        self.deals = [{"id": "d1", "properties": {"hs_lastmodifieddate": "2026-10-30T01:00:00.000Z"}},
+        self.deals = [{"id": "d1", "properties": {"hs_lastmodifieddate": "2026-10-30T01:00:00.000Z",
+                                                          "createdate": "2026-10-01T00:00:00.000Z", "hubspot_owner_id": "77",
+                                                          "hs_date_entered_111": "2026-10-02T03:00:00.000Z",
+                                                          "hs_date_entered_44106420": "2026-10-29T05:00:00.000Z"}},
                       {"id": "d2", "properties": {"hs_lastmodifieddate": "2026-10-30T02:00:00.000Z"}}]
 
     def __call__(self, method, path, body=None):
@@ -30,6 +33,8 @@ class FakeHubspot:
             if nxt < len(self.deals):
                 out["paging"] = {"next": {"after": str(nxt)}}
             return out
+        if path == "/crm/v3/pipelines/deals/17405288":
+            return {"stages": [{"id": "111", "label": "상담"}, {"id": "44106420", "label": "계약 완료"}]}
         if path == "/crm/v4/associations/deals/contacts/batch/read":
             links = {"d1": [1, 3], "d2": [2]}
             return {"results": [{"from": {"id": i["id"]}, "to": [{"toObjectId": c} for c in links[i["id"]]]}
@@ -75,6 +80,17 @@ class HubspotTest(unittest.TestCase):
         self.assertTrue(all(not i["contracted"] for i in rest["items"]))
         self.assertTrue(calls.detail(self.conn, only["items"][0]["id"])["contracted"])
 
+    def test_deal_times_are_stored(self):
+        with mock.patch.object(hubspot, "_request", FakeHubspot()):
+            hubspot.sync(self.conn)
+        r = self.conn.execute("SELECT * FROM hubspot_deals WHERE deal_id = 'd1'").fetchone()
+        self.assertTrue(r["contracted_at"].startswith("2026-10-29"))
+        self.assertTrue(r["created_at"].startswith("2026-10-01"))
+        self.assertEqual(r["owner_id"], "77")
+        self.assertEqual(list(__import__("json").loads(r["stage_times"])), ["상담", "계약 완료"])
+        # 계약 시각을 모르는 딜(d2)은 귀속하지 않는다
+        self.assertEqual([r[0] for r in self.conn.execute("SELECT deal_id FROM deal_attribution")], ["d1"])
+
     def test_drive_contract_folder_still_counts(self):
         self.conn.execute("UPDATE calls SET contracted = 1 WHERE drive_file_id = 'f4'")
         self.assertEqual(self.ids(calls.search(self.conn, self.day, contract_only=True)), ["f4"])
@@ -90,7 +106,9 @@ class HubspotTest(unittest.TestCase):
         self.assertTrue(second["done"])
         self.assertEqual(hubspot.status(self.conn)["customers"], 2)
         stored = " ".join(str(v) for r in self.conn.execute("SELECT * FROM hubspot_contracts") for v in tuple(r))
-        self.assertNotIn("1111", stored)  # 번호 원문은 저장하지 않음
+        # 번호 원문은 저장하지 않음. 해시(무작위 16진수)에 우연히 들어갈 수 없는 길이로 확인한다(예전엔 "1111"이라 가끔 실패)
+        self.assertNotIn("11112222", stored)
+        self.assertNotIn("1111-2222", stored)
 
     def test_incremental_after_first_full_run(self):
         fake = FakeHubspot()

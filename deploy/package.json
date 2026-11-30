@@ -1,0 +1,9 @@
+{
+  "name": "miso-analytics-deploy",
+  "private": true,
+  "description": "Cloudflare Pages \ubc30\ud3ec\uc6a9 wrangler",
+  "devDependencies": {
+    "wrangler": "^3.99.0"
+  },
+  "type": "module"
+}

@@ -21,11 +21,13 @@ import urllib.request
 from datetime import datetime
 
 from .db import get_setting, set_setting
-from .ingest import customer_key, hash_key, parse_phone
+from . import attribution, customers
+from .ingest import customer_key, hash_key, local_time, parse_phone
 
 API = "https://api.hubapi.com"
 PIPELINE_ID = "17405288"      # 777. Internet Sales
 WON_STAGE_ID = "44106420"     # 계약 완료(Closed won)
+WON_ENTERED_PROP = f"hs_date_entered_{WON_STAGE_ID}"  # 딜이 '계약 완료' 단계가 된 시각(없으면 closedate)
 PAGE = 100
 ASSOC_CHUNK = 500             # v4 연결 일괄 조회는 한 번에 1000개까지
 CONTACT_CHUNK = 100           # 연락처 일괄 조회 한 번에 100개
@@ -67,7 +69,25 @@ def _request(method: str, path: str, body: dict | None = None) -> dict:
     raise HubspotError("허브스팟이 잠시 바빠요. 다음 회차에 이어서 해요.")
 
 
-def _won_deals(since_ms: int, after: str | None) -> dict:
+def _stages(conn) -> dict[str, str]:
+    """파이프라인 단계 ID → 이름. 한 번 받아 설정에 두고 쓴다(못 받으면 '계약 완료'만)."""
+    try:
+        cached = json.loads(get_setting(conn, "hubspot_stages") or "{}")
+    except ValueError:
+        cached = {}
+    if cached:
+        return cached
+    try:
+        res = _request("GET", f"/crm/v3/pipelines/deals/{PIPELINE_ID}")
+        cached = {str(x["id"]): str(x.get("label") or x["id"]) for x in res.get("stages", [])}
+    except HubspotError:
+        cached = {}
+    if cached:
+        set_setting(conn, "hubspot_stages", json.dumps(cached, ensure_ascii=False))
+    return cached or {WON_STAGE_ID: "계약 완료"}
+
+
+def _won_deals(since_ms: int, after: str | None, stage_ids: tuple[str, ...] = (WON_STAGE_ID,)) -> dict:
     return _request("POST", "/crm/v3/objects/deals/search", {
         "filterGroups": [{"filters": [
             {"propertyName": "pipeline", "operator": "EQ", "value": PIPELINE_ID},
@@ -75,7 +95,8 @@ def _won_deals(since_ms: int, after: str | None) -> dict:
             {"propertyName": "hs_lastmodifieddate", "operator": "GTE", "value": str(since_ms)},
         ]}],
         "sorts": [{"propertyName": "hs_lastmodifieddate", "direction": "ASCENDING"}],
-        "properties": ["hs_lastmodifieddate"], "limit": PAGE, **({"after": after} if after else {}),
+        "properties": ["hs_lastmodifieddate", "hubspot_owner_id", "closedate", "createdate",
+                       *[f"hs_date_entered_{i}" for i in stage_ids]], "limit": PAGE, **({"after": after} if after else {}),
     })
 
 
@@ -141,23 +162,47 @@ def sync(conn, budget: float = 20.0, full: bool = False) -> dict:
         since, after, seen = int(st.get("since") or 0), st.get("after"), int(st.get("seen") or 0)
         deals = keys = 0
         hk = hash_key(conn)
+        stages = _stages(conn)
         try:
             while True:
-                page = _won_deals(since, after)
+                page = _won_deals(since, after, tuple(stages))
                 results = page.get("results", [])
                 ids = [str(d["id"]) for d in results]
                 assoc = _contact_ids(ids) if ids else {}
                 phones = _phones(sorted({c for cs in assoc.values() for c in cs}))
                 now = datetime.now().isoformat(sep=" ", timespec="seconds")
-                rows = []
+                rows, deal_rows, contact_links = [], [], []
+                props = {str(d["id"]): d.get("properties") or {} for d in results}
                 for deal_id in ids:
+                    pr = props[deal_id]
+                    won_at = local_time(pr.get(WON_ENTERED_PROP) or pr.get("closedate"))
+                    owner = str(pr.get("hubspot_owner_id") or "") or None
+                    times = {name: local_time(pr.get(f"hs_date_entered_{sid}")) for sid, name in stages.items()}
+                    times_json = json.dumps({k: v for k, v in times.items() if v}, ensure_ascii=False)
+                    extra = (local_time(pr.get("createdate")), local_time(pr.get("closedate")),
+                             local_time(pr.get("hs_lastmodifieddate")), times_json)
                     for cid in assoc.get(deal_id, []):
+                        ks = []
                         for text in phones.get(cid, []):
                             ph = parse_phone(text)
                             if ph:
-                                rows.append((customer_key(hk, ph[0]), deal_id, now))
+                                key = customer_key(hk, ph[0])
+                                ks.append(key)
+                                rows.append((key, deal_id, now))
+                                deal_rows.append((deal_id, key, won_at, *extra, owner, now))
+                        if ks:
+                            contact_links.append((cid, ks))
                 conn.executemany("INSERT OR IGNORE INTO hubspot_contracts(customer_key, deal_id, synced_at) "
                                  "VALUES (?, ?, ?)", rows)
+                conn.executemany(
+                    "INSERT INTO hubspot_deals(deal_id, customer_key, contracted_at, created_at, close_date, "
+                    "modified_at, stage_times, owner_id, synced_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                    "ON CONFLICT(deal_id, customer_key) DO UPDATE SET contracted_at = excluded.contracted_at, "
+                    "created_at = excluded.created_at, close_date = excluded.close_date, "
+                    "modified_at = excluded.modified_at, stage_times = excluded.stage_times, "
+                    "owner_id = excluded.owner_id, synced_at = excluded.synced_at", deal_rows)
+                for cid, ks in contact_links:  # 한 연락처의 번호들은 한 고객. 연락처 ID가 같으면 번호가 바뀌어도 같은 고객
+                    customers.link(conn, ks, "hubspot", contact_id=cid)
                 deals += len(ids)
                 keys += len(rows)
                 seen += len(ids)
@@ -167,6 +212,7 @@ def sync(conn, budget: float = 20.0, full: bool = False) -> dict:
                     set_setting(conn, "hubspot_last_ok", datetime.now().isoformat(sep=" ", timespec="seconds"))
                     set_setting(conn, "hubspot_error", "")
                     conn.commit()
+                    attribution.recompute(conn)  # 딜·통화가 바뀌었을 수 있으니 귀속을 다시 계산
                     return {"done": True, "deals": deals, "keys": keys}
                 after = nxt
                 if seen >= RESTART_AFTER:  # 검색 한도(1만 건) 전에 수정 시각 기준으로 새로 시작

@@ -1,0 +1,862 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<title>미소 분석</title>
+<style>
+/* 흑백·회색만 쓰는 Redash 구조: 위 내비 · 왼쪽 스키마 · 가운데 에디터와 결과. 강조는 색이 아니라 굵기와 반전으로. */
+:root{
+  --bg:#fafafa; --panel:#ffffff; --soft:#f4f4f5; --hover:#ececee; --line:#e4e4e7; --line-strong:#d4d4d8;
+  --ink:#0a0a0a; --ink-2:#3f3f46; --muted:#71717a; --on-ink:#ffffff; --code:#f7f7f8;
+  --c1:#0a0a0a; --c2:#71717a; --c3:#b4b4bb;
+  --font:ui-sans-serif,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Pretendard','Noto Sans KR','Segoe UI',sans-serif;
+  --mono:ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,monospace;
+  --r:8px; --shadow:0 1px 2px rgba(0,0,0,.04),0 4px 14px rgba(0,0,0,.05);
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#09090b; --panel:#111113; --soft:#18181b; --hover:#232326; --line:#27272a; --line-strong:#3f3f46;
+  --ink:#fafafa; --ink-2:#d4d4d8; --muted:#a1a1aa; --on-ink:#09090b; --code:#0d0d0f;
+  --c1:#fafafa; --c2:#a1a1aa; --c3:#52525b; --shadow:0 1px 2px rgba(0,0,0,.5),0 4px 14px rgba(0,0,0,.4); color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#09090b; --panel:#111113; --soft:#18181b; --hover:#232326; --line:#27272a; --line-strong:#3f3f46;
+  --ink:#fafafa; --ink-2:#d4d4d8; --muted:#a1a1aa; --on-ink:#09090b; --code:#0d0d0f;
+  --c1:#fafafa; --c2:#a1a1aa; --c3:#52525b; --shadow:0 1px 2px rgba(0,0,0,.5),0 4px 14px rgba(0,0,0,.4); color-scheme:dark;}
+[hidden]{display:none!important}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 var(--font);display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+/* 내비 */
+.nav{height:52px;flex:none;display:flex;align-items:center;gap:6px;padding:0 18px;background:var(--panel);border-bottom:1px solid var(--line)}
+.brand{font-weight:700;letter-spacing:-.02em;font-size:16px;margin-right:18px;display:flex;align-items:center;gap:9px}
+.brand .logo{width:24px;height:24px;flex:none}
+.nav a{color:var(--muted);text-decoration:none;padding:6px 12px;border-radius:6px;font-weight:500}
+.nav a:hover{background:var(--soft);color:var(--ink)}
+.nav a[aria-current="page"]{color:var(--ink);background:var(--soft)}
+.nav .sp{flex:1}
+.nav .meta{color:var(--muted);font-size:12.5px;margin-right:10px}
+.icon{all:unset;cursor:pointer;width:32px;height:32px;display:grid;place-items:center;border-radius:6px;color:var(--muted)}
+.icon:hover{background:var(--soft);color:var(--ink)}
+.icon:focus-visible{outline:2px solid var(--ink)}
+
+/* 버튼 */
+.btn{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 14px;border-radius:var(--r);font-weight:600;font-size:13.5px;background:var(--ink);color:var(--on-ink);white-space:nowrap}
+.btn:hover{opacity:.88}
+.btn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.btn.line{background:var(--panel);color:var(--ink);border:1px solid var(--line-strong);font-weight:500}
+.btn.line:hover{background:var(--soft);opacity:1}
+.btn.text{background:transparent;color:var(--ink-2);font-weight:500}
+.btn.text:hover{background:var(--soft);opacity:1}
+.btn:disabled{opacity:.4;cursor:default}
+kbd{font:11px var(--mono);padding:1px 5px;border-radius:4px;border:1px solid currentColor;opacity:.6}
+
+/* 화면 */
+.view{flex:1;min-height:0;display:none}
+.view.on{display:flex}
+#v-query{display:none}
+#v-query.on{display:grid;grid-template-columns:272px minmax(0,1fr)}
+aside{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+aside .top{padding:12px;border-bottom:1px solid var(--line)}
+.search{width:100%;height:34px;padding:0 10px;border:1px solid var(--line-strong);border-radius:var(--r);background:var(--bg)}
+.search::placeholder{color:var(--muted)}
+.tables{flex:1;overflow:auto;padding:8px}
+.tb>button{all:unset;box-sizing:border-box;width:100%;display:flex;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:6px;cursor:pointer;font:500 13px var(--mono)}
+.tb>button:hover{background:var(--soft)}
+.tb>button:focus-visible{outline:2px solid var(--ink)}
+.tb small{font:11.5px var(--font);color:var(--muted)}
+.tb ul{display:none;margin:2px 0 6px 10px;padding:0 0 0 10px;border-left:1px solid var(--line);list-style:none}
+.tb.open ul{display:block}
+.tb li button{all:unset;box-sizing:border-box;width:100%;display:flex;justify-content:space-between;gap:8px;padding:3px 8px;border-radius:5px;cursor:pointer;font:12.5px var(--mono);color:var(--ink-2)}
+.tb li button:hover{background:var(--soft)}
+.tb li span{color:var(--muted);font-size:11px}
+main{min-width:0;overflow:auto;padding:18px 22px 40px;display:flex;flex-direction:column;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)}
+
+/* 에디터 */
+.ed-head{display:flex;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.title{flex:1;min-width:160px;border:0;background:transparent;font-size:15px;font-weight:650;padding:6px 6px;border-radius:6px}
+.title:hover,.title:focus{background:var(--soft)}
+.ed-wrap{display:grid;grid-template-columns:44px 1fr;background:var(--code);height:230px;resize:vertical;overflow:hidden;min-height:120px}
+.gutter{overflow:hidden;padding:12px 8px 12px 0;text-align:right;font:12.5px/1.6 var(--mono);color:var(--muted);user-select:none;border-right:1px solid var(--line);white-space:pre}
+#sql{border:0;background:transparent;resize:none;padding:12px 14px;font:13px/1.6 var(--mono);outline:none;width:100%;height:100%;tab-size:2;white-space:pre;overflow:auto}
+.params{display:flex;gap:12px;flex-wrap:wrap;padding:10px 12px;border-top:1px solid var(--line);background:var(--bg);border-radius:0 0 10px 10px}
+.params:empty{display:none}
+.params label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.params input{height:30px;padding:0 9px;border:1px solid var(--line-strong);border-radius:6px;background:var(--panel);min-width:140px}
+.builder{padding:14px;display:none;flex-direction:column;gap:12px;border-top:1px solid var(--line)}
+.builder.on{display:flex}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.row label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.row select,.row input{height:32px;padding:0 9px;border:1px solid var(--line-strong);border-radius:6px;background:var(--panel)}
+.cols{display:flex;flex-wrap:wrap;gap:4px 14px;max-height:104px;overflow:auto;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.cols label{flex-direction:row;align-items:center;gap:6px;color:var(--ink);font:12.5px var(--mono)}
+.cond{display:grid;grid-template-columns:minmax(120px,1.2fr) 130px minmax(120px,1.5fr) auto;gap:8px;align-items:center}
+.cond select,.cond input{height:32px;padding:0 9px;border:1px solid var(--line-strong);border-radius:6px;background:var(--panel)}
+
+/* 결과 */
+.res-head{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.seg{display:inline-flex;background:var(--soft);border-radius:8px;padding:3px}
+.seg button{all:unset;cursor:pointer;padding:4px 14px;border-radius:6px;font-weight:550;font-size:13px;color:var(--muted)}
+.seg button[aria-selected="true"]{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.seg button:focus-visible{outline:2px solid var(--ink)}
+.status{color:var(--muted);font-size:12.5px;margin-left:8px;flex:1;min-width:120px}
+.status b{color:var(--ink)}
+.status.err{color:var(--ink);white-space:pre-wrap;font:12.5px var(--mono);padding:2px 0}
+.status.err::before{content:"✕  ";font-weight:700}
+.tbl-wrap{overflow:auto;max-height:56vh}
+table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-size:13px}
+th,td{padding:7px 14px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{position:sticky;top:0;background:var(--soft);font-weight:600;cursor:pointer;user-select:none;font-size:12.5px;color:var(--ink-2)}
+th:hover{background:var(--hover)}
+th .ar{opacity:.55;margin-left:4px;font-size:10px}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+th.n{text-align:right}
+tbody tr:hover td{background:var(--soft)}
+td.i{color:var(--muted);text-align:right;width:1%}
+.more{padding:10px;text-align:center;border-top:1px solid var(--line)}
+.empty{padding:46px 20px;text-align:center;color:var(--muted)}
+.chart-box{padding:14px}
+.chart-ctl{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:10px}
+.chart-ctl label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.chart-ctl select{height:30px;padding:0 8px;border:1px solid var(--line-strong);border-radius:6px;background:var(--panel)}
+.ychips{display:flex;gap:6px;flex-wrap:wrap}
+.ychips label{flex-direction:row;align-items:center;gap:5px;border:1px solid var(--line-strong);border-radius:99px;padding:3px 10px;cursor:pointer;color:var(--ink);font-size:12.5px}
+canvas{width:100%;height:320px;display:block}
+
+/* 저장한 쿼리 · 데이터 화면 */
+.page{flex:1;overflow:auto;padding:26px 28px 60px;max-width:1040px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:22px}
+.page h1{font-size:22px;letter-spacing:-.02em;margin:0}
+.page h2{font-size:14px;margin:0 0 8px;letter-spacing:-.005em}
+.page p{margin:0;color:var(--muted)}
+.list{display:flex;flex-direction:column}
+.item{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.item b{font-weight:600}
+.item small{color:var(--muted);display:block}
+.item .grow{flex:1;min-width:0}
+.item .grow *{overflow:hidden;text-overflow:ellipsis}
+pre.code{margin:0;padding:14px 16px;background:var(--code);border:1px solid var(--line);border-radius:var(--r);font:12.5px/1.65 var(--mono);overflow:auto;position:relative;white-space:pre}
+.code-wrap{position:relative}
+.code-wrap .btn{position:absolute;top:8px;right:8px;height:28px;padding:0 10px;font-size:12px}
+.steps{margin:0;padding-left:20px;color:var(--ink-2);display:flex;flex-direction:column;gap:6px}
+.saved{flex:1;min-height:0;display:grid;grid-template-columns:268px minmax(0,1fr)}
+.folders{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:12px;display:flex;flex-direction:column;gap:2px}
+.folders h3{font-size:11px;letter-spacing:.07em;color:var(--muted);margin:14px 8px 6px;font-weight:650}
+.folders h3:first-child{margin-top:2px}
+.fl{all:unset;box-sizing:border-box;display:flex;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:7px;cursor:pointer;color:var(--ink-2);font-weight:500}
+.fl:hover{background:var(--soft)}
+.fl[aria-current="true"]{background:var(--ink);color:var(--on-ink)}
+.fl small{opacity:.65;font-weight:500}
+.fl:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.sv-main{overflow:auto;padding:22px 26px 50px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.sv-top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sv-top h1{font-size:20px;letter-spacing:-.02em;margin:0;flex:1;min-width:140px}
+.sv-top .search{width:220px}
+.star{all:unset;cursor:pointer;width:30px;height:30px;display:grid;place-items:center;border-radius:6px;font-size:17px;color:var(--muted);line-height:1}
+.star:hover{background:var(--soft);color:var(--ink)}
+.star[aria-pressed="true"]{color:var(--ink)}
+.star:focus-visible{outline:2px solid var(--ink)}
+.tag{font-size:11.5px;color:var(--muted);border:1px solid var(--line-strong);border-radius:99px;padding:1px 8px;white-space:nowrap}
+.favbox{padding:8px 8px 4px;border-bottom:1px solid var(--line)}
+.favbox h4{font-size:11px;letter-spacing:.07em;color:var(--muted);margin:2px 4px 6px;font-weight:650}
+.favbox button{all:unset;box-sizing:border-box;display:block;width:100%;padding:5px 8px;border-radius:6px;cursor:pointer;font-size:13px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.favbox button:hover{background:var(--soft);color:var(--ink)}
+.favbox button:focus-visible{outline:2px solid var(--ink)}
+.favbox p{margin:0 4px 8px;font-size:12px;color:var(--muted)}
+.mv{height:30px;padding:0 8px;border:1px solid var(--line-strong);border-radius:6px;background:var(--panel);max-width:150px}
+#presetSel{max-width:190px}
+.tb{border-radius:8px;margin-bottom:2px}
+.tb>button .tn{font:550 13px var(--mono)}
+.tt{padding:0 8px 6px;font-size:12px;color:var(--muted)}
+.tb ul.cm{display:block}
+.mono{font-family:var(--mono)}
+.mut{color:var(--muted)}
+.drawer-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:30}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(680px,100vw);background:var(--panel);border-left:1px solid var(--line);box-shadow:-12px 0 40px rgba(0,0,0,.18);z-index:31;display:flex;flex-direction:column}
+.dw-head{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.dw-head h2{margin:0;font-size:16px;flex:1;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.dw-head small{font-size:13px;color:var(--muted);font-weight:500}
+.dw-body{flex:1;overflow:auto;padding:16px 18px 30px;display:flex;flex-direction:column;gap:16px}
+.dw-body h4{margin:6px 0 0;font-size:13px}
+.stats{display:grid;grid-template-columns:1fr 1.7fr .8fr .9fr;gap:8px}
+.stats div{background:var(--soft);border-radius:8px;padding:9px 12px;display:flex;flex-direction:column}
+.stats span{font-size:11.5px;color:var(--muted)}
+.stats b{font-size:14px;font-variant-numeric:tabular-nums}
+.lead{margin:0;font-size:14.5px;line-height:1.65}
+.facts{margin:0;display:grid;grid-template-columns:92px 1fr;gap:6px 12px;font-size:13px}
+.facts dt{color:var(--muted)}
+.facts dd{margin:0;color:var(--ink-2)}
+.note{border:1px solid var(--line-strong);border-radius:8px;padding:10px 14px;background:var(--soft);font-size:13.5px}
+.colt{border:1px solid var(--line);border-radius:8px;overflow:auto;max-height:340px}
+.colt table{width:100%;font-size:12.5px}
+.colt th{cursor:default}
+.colt td{white-space:normal;vertical-align:top;padding:7px 12px}
+.colt td.wrap{min-width:200px;color:var(--ink-2)}
+.colt tr.hl td{background:var(--hover)}
+.btn.sm{height:26px;padding:0 9px;font-size:12px}
+.prev{border:1px solid var(--line);border-radius:8px;overflow:auto;max-height:260px}
+.prev table{font-size:12px}
+.prev td,.prev th{padding:5px 10px}
+.dw-actions{display:flex;gap:8px;flex-wrap:wrap;padding-top:4px}
+.linkish{all:unset;cursor:pointer;display:inline-flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.linkish:hover b{text-decoration:underline}
+.linkish:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:4px}
+.linkish span{color:var(--muted);font-size:13px}
+.steps3{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
+.steps3>li{display:grid;grid-template-columns:34px 1fr;gap:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;box-shadow:var(--shadow)}
+.steps3 .no{width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--on-ink);display:grid;place-items:center;font-weight:700;font-size:14px}
+.steps3 h3{margin:3px 0 4px;font-size:16px;letter-spacing:-.01em}
+.steps3 p{margin:0 0 10px;color:var(--ink-2)}
+ol.click{margin:0 0 10px;padding-left:20px;display:flex;flex-direction:column;gap:6px;color:var(--ink-2)}
+ol.click li::marker{color:var(--muted);font-weight:600}
+.warn{background:var(--soft);border-radius:8px;padding:8px 12px;font-weight:550;color:var(--ink)!important;margin:0!important}
+.tok{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:12px}
+.tok label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted)}
+.tok input{height:36px;padding:0 10px;border:1px solid var(--line-strong);border-radius:8px;background:var(--bg);font:13px var(--mono)}
+.hint{font-size:12.5px;color:var(--muted)}
+.keybox{padding:16px 18px;display:flex;flex-direction:column;gap:14px}
+.keybox .row input{height:36px;padding:0 10px;border:1px solid var(--line-strong);border-radius:8px;background:var(--bg);min-width:200px}
+.keynew{display:flex;flex-direction:column;gap:10px;border:1px solid var(--ink);border-radius:10px;padding:14px 16px;background:var(--soft)}
+.okmsg{font-weight:700;font-size:15px}
+.keynew pre.code{background:var(--panel);user-select:all;word-break:break-all;white-space:pre-wrap}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--ink);color:var(--on-ink);padding:9px 16px;border-radius:99px;font-weight:550;font-size:13px;opacity:0;pointer-events:none;transition:opacity .18s}
+.toast.on{opacity:1}
+#boot{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;z-index:20;color:var(--muted)}
+#boot b{color:var(--ink)}
+.spin{width:22px;height:22px;border:2px solid var(--line-strong);border-top-color:var(--ink);border-radius:50%;animation:s 0.8s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.spin{animation:none}.toast{transition:none}}
+@media(max-width:560px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.steps3>li{grid-template-columns:1fr}}
+@media(max-width:860px){.saved{grid-template-columns:1fr}.folders{border-right:0;border-bottom:1px solid var(--line);max-height:220px}#v-query.on{grid-template-columns:1fr}aside{max-height:210px;border-right:0;border-bottom:1px solid var(--line)}.nav .meta{display:none}}
+</style>
+</head>
+<body>
+<div id="boot"><div class="spin" aria-hidden="true"></div><b id="bootMsg">분석 엔진을 불러오는 중</b><span id="bootSub">처음 한 번은 몇 초 걸려요</span></div>
+
+<nav class="nav" aria-label="메뉴">
+  <div class="brand"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 3h20a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H15l-7 5v-5H6a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4z" fill="var(--ink)"/><rect x="8" y="14.2" width="3.6" height="6.3" rx="1.1" fill="var(--panel)"/><rect x="14.2" y="10.2" width="3.6" height="10.3" rx="1.1" fill="var(--panel)"/><rect x="20.4" y="7" width="3.6" height="13.5" rx="1.1" fill="var(--panel)"/></svg>미소 분석</div>
+  <a href="#/query" id="n-query">쿼리</a>
+  <a href="#/saved" id="n-saved">저장한 쿼리</a>
+  <a href="#/data" id="n-data">데이터·API</a>
+  <button class="btn" id="newQ" style="margin-left:10px" title="새 쿼리 만들기 (빈 에디터)">＋ 새 쿼리</button>
+  <span class="sp"></span>
+  <span class="meta" id="built"></span>
+  <span class="meta" id="who" hidden></span>
+  <button class="btn text" id="logout" hidden>로그아웃</button>
+  <button class="icon" id="theme" title="화면 모드 바꾸기" aria-label="화면 모드 바꾸기">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+  </button>
+</nav>
+
+<!-- 쿼리 -->
+<section class="view" id="v-query">
+  <aside>
+    <div class="favbox" id="favBox"></div>
+    <div class="top"><input class="search" id="schemaSearch" placeholder="표·열 검색" aria-label="표와 열 검색"></div>
+    <div class="tables" id="tables"></div>
+  </aside>
+  <main>
+    <div class="card">
+      <div class="ed-head">
+        <input class="title" id="qTitle" value="새 쿼리" aria-label="쿼리 제목">
+        <button class="star" id="star" aria-pressed="false" title="즐겨찾기" aria-label="즐겨찾기">☆</button>
+        <select id="qFolder" class="mv" aria-label="저장할 폴더"></select>
+        <select id="presetSel" class="mv" aria-label="기본 분석 불러오기"></select>
+        <button class="btn line" id="toggleBuilder">조건으로 만들기</button>
+        <button class="btn line" id="save">저장</button>
+        <button class="btn" id="run">실행 <kbd>⌘↵</kbd></button>
+      </div>
+      <div class="builder" id="builder">
+        <div class="row">
+          <label>표<select id="bTable"></select></label>
+          <label>정렬<select id="bOrder"></select></label>
+          <label>방향<select id="bDir"><option value="DESC">내림차순</option><option value="ASC">오름차순</option></select></label>
+          <label>최대 행<input id="bLimit" type="number" min="1" max="1000000" value="10000" style="width:110px"></label>
+        </div>
+        <label style="font-size:12px;color:var(--muted)">가져올 열<div class="cols" id="bCols"></div></label>
+        <div id="conds" style="display:flex;flex-direction:column;gap:8px"></div>
+        <div class="row"><button class="btn line" id="addCond">조건 추가</button><button class="btn line" id="bMake">SQL 만들기</button><button class="btn" id="bRun">만들고 실행</button></div>
+        <p style="margin:0;font-size:12.5px;color:var(--muted)">조건은 모두 만족하는 행(AND)을 가져와요. 글자 값은 따옴표 없이 쓰고, "포함"은 일부 글자 검색이에요.</p>
+      </div>
+      <div class="ed-wrap" id="edWrap"><div class="gutter" id="gutter">1</div><textarea id="sql" spellcheck="false" aria-label="SQL 에디터" autocapitalize="off" autocomplete="off"></textarea></div>
+      <div class="params" id="params"></div>
+    </div>
+
+    <div class="card" id="resCard">
+      <div class="res-head">
+        <div class="seg" role="tablist"><button role="tab" id="t-table" aria-selected="true">표</button><button role="tab" id="t-chart" aria-selected="false">차트</button></div>
+        <div class="status" id="status">쿼리를 실행하면 결과가 여기에 나와요.</div>
+        <button class="btn line" id="csv" disabled>CSV 받기</button>
+        <button class="btn text" id="copy" disabled>복사</button>
+      </div>
+      <div id="tablePane"><div class="empty">아직 실행한 쿼리가 없어요.</div></div>
+      <div id="chartPane" hidden></div>
+    </div>
+  </main>
+</section>
+
+<!-- 저장한 쿼리 -->
+<section class="view" id="v-saved">
+  <div class="saved">
+    <nav class="folders" id="folderNav" aria-label="폴더"></nav>
+    <div class="sv-main">
+      <div class="sv-top">
+        <h1 id="svTitle">저장한 쿼리</h1>
+        <input class="search" id="svSearch" placeholder="쿼리 검색" aria-label="쿼리 검색">
+        <button class="btn line" id="renFolder" hidden>폴더 이름 바꾸기</button>
+        <button class="btn text" id="delFolder" hidden>폴더 삭제</button>
+        <button class="btn line" id="newFolder">+ 새 폴더</button>
+        <button class="btn" id="newQ2">＋ 새 쿼리</button>
+      </div>
+      <div class="card list" id="svList"></div>
+      <div class="row"><button class="btn line" id="exportSaved">내 쿼리 내보내기(복사)</button><button class="btn line" id="importSaved">붙여넣어 가져오기</button></div>
+      <p style="margin:0;color:var(--muted);font-size:12.5px">내 쿼리는 이 브라우저에 저장돼요. 팀원과 나누려면 내보내기로 복사해서 보내고, 받은 사람이 가져오기를 누르세요. 기본 분석은 고칠 수 없고 "내 쿼리로 복사"해서 고쳐요.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 데이터·API -->
+<section class="view" id="v-data">
+  <div class="page">
+    <div><h1>데이터·API</h1><p id="dataMeta"></p></div>
+    <div class="note"><b>화면에서 쓰는 것은 로그인만 하면 돼요.</b> 아래 3단계는 파이썬·터미널 같은 <b>프로그램에서 데이터를 받아 쓸 때만</b> 필요해요.</div>
+    <div><h2>데이터 파일</h2><p style="margin-bottom:10px">표 이름을 누르면 설명과 열 목록, 미리보기가 열려요.</p><div class="card list" id="fileList"></div></div>
+    <div>
+      <h2>API 키</h2>
+      <p style="margin-bottom:10px">파이썬·터미널 같은 프로그램에서 데이터를 받아 쓸 때 필요한 열쇠예요. 버튼 한 번이면 만들어져요.</p>
+      <div class="card keybox">
+        <div class="row"><label style="flex:1;min-width:200px">키 이름 (어디에 쓰는지)<input id="keyName" placeholder="예: 내 노트북" maxlength="40" autocomplete="off"></label><button class="btn" id="issue">새 키 발급</button></div>
+        <div class="keynew" id="keyNew" hidden>
+          <div class="okmsg">✓ 발급됐어요</div>
+          <div class="code-wrap"><pre class="code" id="keyText"></pre><button class="btn line" id="copyKey">복사</button></div>
+          <p class="warn">이 키는 지금 한 번만 보여요. 복사해서 안전한 곳에 두세요. 잃어버리면 폐기하고 새로 발급하세요.</p>
+        </div>
+        <div class="hint" id="keyMsg"></div>
+        <div class="list" id="keyList"></div>
+      </div>
+    </div>
+    <div>
+      <h2>쓰는 방법</h2>
+      <div class="seg" role="tablist" style="margin-bottom:10px"><button role="tab" id="ct-curl" aria-selected="true">터미널 (curl)</button><button role="tab" id="ct-py" aria-selected="false">파이썬</button></div>
+      <div class="code-wrap"><pre class="code" id="exCode"></pre><button class="btn line" id="copyCode">복사</button></div>
+      <p class="hint" style="margin-top:10px">표 목록은 <span class="mono">/api/v1/tables</span> 로 볼 수 있어요. 키는 90일 뒤 저절로 없어지고, 최대 5개까지 만들 수 있어요. 키를 쓰는 사람은 이 사이트를 볼 수 있는 두 사람뿐이에요.</p>
+    </div>
+  </div>
+  <div class="page" style="padding-top:0" id="account" hidden>
+    <div>
+      <h2>내 계정</h2>
+      <div class="card keybox">
+        <p style="margin:0;color:var(--muted)">비밀번호를 바꿀 수 있어요. 12자 이상으로 정하세요.</p>
+        <div class="tok">
+          <label>지금 비밀번호<input id="pwCur" type="password" autocomplete="current-password"></label>
+          <label>새 비밀번호<input id="pwNew" type="password" autocomplete="new-password"></label>
+          <label>새 비밀번호 한 번 더<input id="pwNew2" type="password" autocomplete="new-password"></label>
+        </div>
+        <div class="row"><button class="btn" id="pwSave">비밀번호 바꾸기</button><span class="hint" id="pwMsg"></span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="drawer-bg" id="drawerBg" hidden></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dwTitle" hidden>
+  <div class="dw-head"><h2 id="dwTitle"></h2><button class="icon" id="dwClose" aria-label="닫기"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="dw-body" id="dwBody"></div>
+</aside>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script type="module">
+import * as duckdb from "https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@1.28.0/+esm";
+
+const $ = id => document.getElementById(id);
+const q = id => '"' + String(id).replace(/"/g, '""') + '"';
+const esc = v => String(v).replace(/'/g, "''");
+const html = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+let conn = null, manifest = null, presets = [];
+let res = { cols: [], rows: [], ms: 0 }, sortCol = -1, sortDir = 1, shown = 500, currentId = null;
+
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 1800); }
+
+/* ---------- 로그인 정보 ---------- */
+const toLogin = () => { location.href = "/login?next=" + encodeURIComponent(location.pathname + location.hash); };
+async function loadMe() {
+  try {
+    const r = await fetch("/api/me", { cache: "no-store" });
+    if (r.status === 401) return toLogin();
+    if (!r.ok) return;                        // 로컬 미리보기(서버 기능 없음)에서는 조용히 넘어간다
+    const j = await r.json(); $("who").textContent = j.email; $("who").hidden = false; $("logout").hidden = false; $("account").hidden = false;
+  } catch {}
+}
+$("logout").onclick = async () => { try { await fetch("/api/logout", { method: "POST" }); } catch {} location.href = "/login"; };
+$("pwSave").onclick = async () => {
+  const cur = $("pwCur").value, n1 = $("pwNew").value, n2 = $("pwNew2").value, msg = $("pwMsg");
+  if (n1.length < 12) { msg.textContent = "새 비밀번호는 12자 이상이어야 해요."; return; }
+  if (n1 !== n2) { msg.textContent = "새 비밀번호 두 칸이 달라요."; return; }
+  $("pwSave").disabled = true; msg.textContent = "";
+  const r = await keyApi("POST", "/api/password", { current: cur, next: n1 });
+  $("pwSave").disabled = false;
+  if (r.ok) { $("pwCur").value = $("pwNew").value = $("pwNew2").value = ""; toast("비밀번호를 바꿨어요"); }
+  else msg.textContent = (r.json && r.json.error) || "바꾸지 못했어요.";
+};
+
+/* ---------- 시작 ---------- */
+async function boot() {
+  const mr = await fetch("data/manifest.json", { cache: "no-cache" });
+  if (mr.status === 401) { toLogin(); return new Promise(() => {}); }   // 로그인이 풀렸으면 로그인 화면으로
+  manifest = await mr.json();
+  presets = await (await fetch("presets.json", { cache: "no-cache" })).json();
+  try { DICT = await (await fetch("dictionary.json", { cache: "no-cache" })).json(); } catch { DICT = { tables: {} }; }
+  const bundle = await duckdb.selectBundle(duckdb.getJsDelivrBundles());
+  const workerUrl = URL.createObjectURL(new Blob([`importScripts("${bundle.mainWorker}");`], { type: "text/javascript" }));
+  const db = new duckdb.AsyncDuckDB(new duckdb.ConsoleLogger(duckdb.LogLevel.WARNING), new Worker(workerUrl));
+  await db.instantiate(bundle.mainModule, bundle.pthreadWorker);
+  URL.revokeObjectURL(workerUrl);
+  conn = await db.connect();
+  for (const t of Object.keys(manifest.tables)) {
+    await db.registerFileURL(`${t}.parquet`, new URL(`data/${t}.parquet`, location.href).href, duckdb.DuckDBDataProtocol.HTTP, false);
+    await conn.query(`CREATE OR REPLACE VIEW ${q(t)} AS SELECT * FROM read_parquet('${t}.parquet')`);
+  }
+  $("built").textContent = "데이터 " + manifest.built_at.slice(0, 16);
+  $("boot").remove();
+}
+
+/* ---------- 테마 ---------- */
+const THEMES = ["system", "light", "dark"];
+function applyTheme(t) { t === "system" ? document.documentElement.removeAttribute("data-theme") : document.documentElement.setAttribute("data-theme", t); }
+applyTheme(store.get("miso.theme", "system"));
+$("theme").onclick = () => { const n = THEMES[(THEMES.indexOf(store.get("miso.theme", "system")) + 1) % 3]; store.set("miso.theme", n); applyTheme(n); toast({ system: "화면 모드: 시스템 설정", light: "화면 모드: 밝게", dark: "화면 모드: 어둡게" }[n]); if (!$("chartPane").hidden) drawChart(); };
+
+/* ---------- 라우팅 ---------- */
+function route() {
+  const r = (location.hash.replace("#/", "") || "query").split("/")[0];
+  const name = ["query", "saved", "data"].includes(r) ? r : "query";
+  for (const n of ["query", "saved", "data"]) { $("v-" + n).classList.toggle("on", n === name); const a = $("n-" + n); n === name ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); }
+  if (name === "saved") drawSaved();
+  if (name === "data") drawData();
+}
+window.addEventListener("hashchange", route);
+
+/* ---------- 스키마 ---------- */
+let DICT = { tables: {} };
+const dtab = t => (DICT.tables || {})[t] || {};
+function drawSchema() {
+  const box = $("tables"), term = $("schemaSearch").value.trim().toLowerCase(); box.innerHTML = "";
+  for (const [t, info] of Object.entries(manifest.tables)) {
+    const d = dtab(t), cd = d.columns || {};
+    const hit = info.columns.filter(c => term && (c.name.toLowerCase().includes(term) || (cd[c.name] || "").toLowerCase().includes(term)));
+    const tableHit = !term || t.toLowerCase().includes(term) || (d.title || "").toLowerCase().includes(term);
+    if (!tableHit && !hit.length) continue;
+    const el = document.createElement("div"); el.className = "tb";
+    el.innerHTML = `<button data-t="${html(t)}"><span class="tn">${html(t)}</span><small>${info.rows.toLocaleString()}</small></button><div class="tt">${html(d.title || "")}</div>` +
+      (hit.length ? `<ul class="cm">${hit.map(c => `<li><button data-t="${html(t)}" data-c="${html(c.name)}"><span style="color:inherit;font-size:inherit">${html(c.name)}</span><span>${html((cd[c.name] || "").slice(0, 14))}</span></button></li>`).join("")}</ul>` : "");
+    el.querySelectorAll("button").forEach(b => b.onclick = () => openTable(b.dataset.t, b.dataset.c));
+    box.append(el);
+  }
+}
+$("schemaSearch").oninput = drawSchema;
+function insertAtCursor(text) { const e = $("sql"), a = e.selectionStart, b = e.selectionEnd; e.setRangeText(text, a, b, "end"); e.focus(); onEdit(); }
+
+/* ---------- 새 쿼리 ---------- */
+function resetResult() {
+  res = { cols: [], rows: [], ms: 0 }; sortCol = -1; shown = 500;
+  $("status").className = "status"; $("status").textContent = "쿼리를 실행하면 결과가 여기에 나와요.";
+  $("tablePane").innerHTML = `<div class="empty">아직 실행한 쿼리가 없어요.</div>`; $("chartPane").innerHTML = "";
+  $("csv").disabled = $("copy").disabled = true;
+}
+function newQuery() {
+  currentBuiltin = null;
+  setEditor("-- 새 쿼리\nSELECT *\nFROM ", {}, "새 쿼리", null, "내 쿼리");
+  resetResult();
+  const e = $("sql"); e.focus(); e.setSelectionRange(e.value.length, e.value.length);
+  $("qTitle").select();
+}
+$("newQ").onclick = $("newQ2").onclick = newQuery;
+
+/* ---------- 표 정보 패널 ---------- */
+let lastFocus = null;
+function closeDrawer() { $("drawer").hidden = true; $("drawerBg").hidden = true; if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+$("dwClose").onclick = closeDrawer; $("drawerBg").onclick = closeDrawer;
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("drawer").hidden) closeDrawer(); });
+async function openTable(t, hl) {
+  lastFocus = document.activeElement;
+  const info = manifest.tables[t], d = dtab(t), cd = d.columns || {};
+  $("dwTitle").innerHTML = `<span class="mono">${html(t)}</span><small>${html(d.title || "")}</small>`;
+  $("dwBody").innerHTML = (info.rows === 0 ? `<div class="note">${html(d.empty || "아직 데이터가 없어요.")}</div>` : "") +
+    `<div class="stats"><div><span>행 수</span><b>${info.rows.toLocaleString()}</b></div><div><span>기간</span><b style="white-space:nowrap">${info.period ? info.period[0].slice(2) + " ~ " + info.period[1].slice(2) : "-"}</b></div><div><span>열</span><b>${info.columns.length}개</b></div><div><span>파일</span><b>${info.mb}MB</b></div></div>` +
+    `<p class="lead">${html(d.desc || "")}</p><dl class="facts"><dt>어디서 와요</dt><dd>${html(d.source || "-")}</dd><dt>이럴 때 써요</dt><dd>${html(d.use || "-")}</dd></dl>` +
+    `<h4>열 설명</h4><div class="colt"><table><thead><tr><th>이름</th><th>종류</th><th>설명</th><th></th></tr></thead><tbody>` +
+    info.columns.map(c => `<tr class="${c.name === hl ? "hl" : ""}"><td class="mono">${html(c.name)}</td><td class="mut">${html((c.type || "").toLowerCase())}</td><td class="wrap">${html(cd[c.name] || "")}</td><td><button class="btn text sm" data-ins="${html(c.name)}">넣기</button></td></tr>`).join("") +
+    `</tbody></table></div><h4>미리보기 (앞 10행)</h4><div class="prev" id="dwPrev"><div class="empty">${info.rows ? "불러오는 중…" : "아직 데이터가 없어요."}</div></div>` +
+    `<div class="dw-actions"><button class="btn" id="dwSelect">이 표로 쿼리 만들기</button><button class="btn line" id="dwBuild">조건으로 만들기</button><a class="btn line" href="data/${html(t)}.parquet" download>Parquet 받기</a></div>`;
+  $("drawerBg").hidden = false; $("drawer").hidden = false; $("dwClose").focus();
+  const row = $("dwBody").querySelector("tr.hl"); if (row) row.scrollIntoView({ block: "center" });
+  $("dwBody").querySelectorAll("[data-ins]").forEach(b => b.onclick = () => { location.hash = "#/query"; insertAtCursor(q(b.dataset.ins)); toast(`열 이름 ${b.dataset.ins} 을 에디터에 넣었어요`); closeDrawer(); });
+  $("dwSelect").onclick = () => { setEditor(`SELECT *\nFROM ${q(t)}\nLIMIT 100`, {}, `${t} 보기`, null); currentBuiltin = null; closeDrawer(); run(); };
+  $("dwBuild").onclick = () => { location.hash = "#/query"; $("builder").classList.add("on"); $("toggleBuilder").classList.remove("line"); $("bTable").value = t; drawBuilderCols(); closeDrawer(); };
+  if (info.rows) {
+    try {
+      const r = await conn.query(`SELECT * FROM ${q(t)} LIMIT 10`), cols = r.schema.fields.map(f => f.name), rows = r.toArray().map(x => cols.map(c => x[c]));
+      $("dwPrev").innerHTML = `<table><thead><tr>${cols.map(c => `<th>${html(c)}</th>`).join("")}</tr></thead><tbody>${rows.map(r2 => "<tr>" + r2.map(v => `<td class="${isNumV(v) ? "n" : ""}">${html(plain(v))}</td>`).join("") + "</tr>").join("")}</tbody></table>`;
+    } catch (e) { $("dwPrev").innerHTML = `<div class="empty">미리보기를 불러오지 못했어요</div>`; }
+  }
+}
+
+/* ---------- 에디터 · 매개변수 ---------- */
+const PARAM_RE = /\{\{\s*([A-Za-z_]\w*)\s*\}\}/g;
+let paramVals = {};
+function onEdit() {
+  const e = $("sql"), n = e.value.split("\n").length;
+  $("gutter").textContent = Array.from({ length: n }, (_, i) => i + 1).join("\n");
+  const names = [...new Set([...e.value.matchAll(PARAM_RE)].map(m => m[1]))];
+  const box = $("params"), keep = {}; box.querySelectorAll("input").forEach(i => keep[i.dataset.k] = i.value);
+  const LABEL = { from: "시작일", to: "끝 (이 날 전까지)" };
+  box.innerHTML = names.map(k => `<label>${html(LABEL[k] || k)}<input data-k="${html(k)}" value="${html(keep[k] ?? paramVals[k] ?? "")}"></label>`).join("");
+  box.querySelectorAll("input").forEach(i => i.addEventListener("keydown", ev => { if (ev.key === "Enter") run(); }));
+}
+$("sql").addEventListener("input", onEdit);
+$("sql").addEventListener("scroll", () => { $("gutter").scrollTop = $("sql").scrollTop; });
+$("sql").addEventListener("keydown", e => {
+  if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); run(); }
+  else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") { e.preventDefault(); save(); }
+  else if (e.key === "Tab") { e.preventDefault(); insertAtCursor("  "); }
+});
+function currentParams() { const o = {}; $("params").querySelectorAll("input").forEach(i => o[i.dataset.k] = i.value); return o; }
+function finalSql() { const p = currentParams(); return $("sql").value.replace(PARAM_RE, (_, k) => esc(p[k] ?? "")); }
+function setEditor(sql, params = {}, title = "새 쿼리", id = null, folder = "내 쿼리") {
+  $("sql").value = sql; paramVals = params; $("qTitle").value = title; currentId = id; if (id) currentBuiltin = null; onEdit();
+  drawFolderSelect(folder); syncStar(); location.hash = "#/query";
+}
+
+/* ---------- 기본 분석 · 폴더 · 즐겨찾기 ---------- */
+const MINE = "내 쿼리", NEWF = "__new__";
+let currentBuiltin = null;
+const builtins = () => presets.map(p => ({ id: "p:" + p.id, name: p.name, desc: p.desc, sql: p.sql, folder: p.folder || "기본", builtin: true,
+  params: Object.fromEntries(p.params.map(x => [x.key, x.default])) }));
+function mine() {
+  let m = store.get("miso.saved.v2", null);
+  if (!m) { m = store.get("miso.saved", []).map(x => ({ ...x, folder: MINE })); store.set("miso.saved.v2", m); }
+  return m;
+}
+const favSet = () => new Set(store.get("miso.favs", null) ?? presets.filter(p => p.fav).map(p => "p:" + p.id));
+const myFolders = () => [...new Set([MINE, ...store.get("miso.folders", []), ...mine().map(x => x.folder)])];
+const allItems = () => [...builtins(), ...mine()];
+const itemKey = () => currentId || currentBuiltin;
+function setFavs(f) { store.set("miso.favs", [...f]); drawFavs(); syncStar(); if ($("v-saved").classList.contains("on")) drawSaved(); }
+function toggleFav(id) { const f = favSet(); f.has(id) ? f.delete(id) : f.add(id); setFavs(f); }
+function openItem(it, runNow = false) {
+  currentBuiltin = it.builtin ? it.id : null;
+  setEditor(it.sql, it.params || {}, it.name, it.builtin ? null : it.id, it.builtin ? MINE : it.folder);
+  if (runNow) run();
+}
+function drawFolderSelect(sel) {
+  const el = $("qFolder"); el.innerHTML = myFolders().map(f => `<option>${html(f)}</option>`).join("") + `<option value="${NEWF}">+ 새 폴더…</option>`;
+  el.value = sel && myFolders().includes(sel) ? sel : MINE;
+}
+$("qFolder").onchange = () => {
+  if ($("qFolder").value !== NEWF) return;
+  const name = (prompt("새 폴더 이름") || "").trim();
+  if (name) { store.set("miso.folders", [...new Set([...store.get("miso.folders", []), name])]); drawFolderSelect(name); } else drawFolderSelect(MINE);
+};
+function drawPresetSelect() {
+  const groups = {}; presets.forEach(p => (groups[p.folder || "기본"] ||= []).push(p));
+  $("presetSel").innerHTML = `<option value="">기본 분석 불러오기</option>` + Object.entries(groups).map(([f, ps]) =>
+    `<optgroup label="${html(f)}">${ps.map(p => `<option value="${p.id}">${html(p.name)}</option>`).join("")}</optgroup>`).join("");
+  $("presetSel").onchange = () => { const it = builtins().find(x => x.id === "p:" + $("presetSel").value); $("presetSel").value = ""; if (it) openItem(it, true); };
+}
+function syncStar() { const k = itemKey(), on = !!k && favSet().has(k); $("star").textContent = on ? "★" : "☆"; $("star").setAttribute("aria-pressed", on); }
+$("star").onclick = () => { if (!itemKey()) save(); const k = itemKey(); if (k) toggleFav(k); };
+function drawFavs() {
+  const f = favSet(), items = allItems().filter(x => f.has(x.id));
+  $("favBox").innerHTML = `<h4>★ 즐겨찾기</h4>` + (items.length ? items.map(x => `<button data-id="${html(x.id)}" title="${html(x.name)}">${html(x.name)}</button>`).join("") : `<p>쿼리 제목 옆 ☆ 를 눌러 담아 두세요.</p>`);
+  $("favBox").querySelectorAll("button").forEach(b => b.onclick = () => openItem(allItems().find(x => x.id === b.dataset.id), true));
+}
+
+/* ---------- 실행 · 결과 ---------- */
+async function run() {
+  const st = $("status"); st.className = "status"; st.textContent = "실행 중…";
+  const t0 = performance.now();
+  try {
+    const r = await conn.query(finalSql());
+    const cols = r.schema.fields.map(f => f.name);
+    res = { cols, rows: r.toArray().map(x => cols.map(c => x[c])), ms: performance.now() - t0 };
+    sortCol = -1; shown = 500;
+    st.innerHTML = `<b>${res.rows.length.toLocaleString()}</b>행 · ${(res.ms / 1000).toFixed(2)}초`;
+    $("csv").disabled = $("copy").disabled = false;
+    drawTable(); if (!$("chartPane").hidden) drawChart();
+  } catch (e) {
+    st.className = "status err"; st.textContent = String(e.message || e);
+  }
+}
+$("run").onclick = run;
+const plain = v => v === null || v === undefined ? "" : typeof v === "bigint" ? v.toString() : typeof v === "number" && !Number.isInteger(v) ? String(+v.toFixed(4)) : String(v);
+const isNumV = v => typeof v === "number" || typeof v === "bigint";
+function drawTable() {
+  if (!res.cols.length) return;
+  let rows = res.rows;
+  if (sortCol >= 0) {
+    rows = [...rows].sort((a, b) => {
+      const x = a[sortCol], y = b[sortCol];
+      if (x === null || x === undefined) return 1; if (y === null || y === undefined) return -1;
+      const c = isNumV(x) && isNumV(y) ? (Number(x) - Number(y)) : String(x).localeCompare(String(y), "ko");
+      return c * sortDir;
+    });
+  }
+  const numCol = res.cols.map((_, i) => res.rows.slice(0, 50).some(r => isNumV(r[i])));
+  const head = `<th class="n" aria-label="행 번호"></th>` + res.cols.map((c, i) =>
+    `<th class="${numCol[i] ? "n" : ""}" data-i="${i}" aria-sort="${sortCol === i ? (sortDir > 0 ? "ascending" : "descending") : "none"}">${html(c)}<span class="ar">${sortCol === i ? (sortDir > 0 ? "▲" : "▼") : ""}</span></th>`).join("");
+  const body = rows.slice(0, shown).map((r, k) => `<tr><td class="i">${k + 1}</td>` + r.map((v, i) => `<td class="${numCol[i] ? "n" : ""}">${html(plain(v))}</td>`).join("") + "</tr>").join("");
+  $("tablePane").innerHTML = `<div class="tbl-wrap"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>` +
+    (rows.length > shown ? `<div class="more"><button class="btn line" id="moreBtn">500행 더 보기 (${shown.toLocaleString()} / ${rows.length.toLocaleString()})</button></div>` : "") +
+    (rows.length === 0 ? `<div class="empty">조건에 맞는 행이 없어요.</div>` : "");
+  $("tablePane").querySelectorAll("th[data-i]").forEach(th => th.onclick = () => {
+    const i = +th.dataset.i; if (sortCol === i) { if (sortDir > 0) sortDir = -1; else { sortCol = -1; sortDir = 1; } } else { sortCol = i; sortDir = 1; }
+    drawTable();
+  });
+  const m = $("moreBtn"); if (m) m.onclick = () => { shown += 500; drawTable(); };
+}
+const csvCell = v => { const s = plain(v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+$("csv").onclick = () => {
+  const text = "﻿" + [res.cols.map(csvCell).join(","), ...res.rows.map(r => r.map(csvCell).join(","))].join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+  a.download = `${($("qTitle").value || "미소분석").replace(/[\\/:*?"<>|]/g, "_")}_${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "")}.csv`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast(`CSV ${res.rows.length.toLocaleString()}행을 받았어요`);
+};
+$("copy").onclick = async () => {
+  const text = [res.cols.join("\t"), ...res.rows.slice(0, 5000).map(r => r.map(plain).join("\t"))].join("\n");
+  try { await navigator.clipboard.writeText(text); toast("표를 복사했어요"); } catch { toast("복사하지 못했어요"); }
+};
+$("t-table").onclick = () => { $("t-table").setAttribute("aria-selected", true); $("t-chart").setAttribute("aria-selected", false); $("tablePane").hidden = false; $("chartPane").hidden = true; };
+$("t-chart").onclick = () => { $("t-chart").setAttribute("aria-selected", true); $("t-table").setAttribute("aria-selected", false); $("tablePane").hidden = true; $("chartPane").hidden = false; drawChart(); };
+
+/* ---------- 차트(흑백) ---------- */
+let chartCfg = { type: "bar", x: 0, y: [] };
+function drawChart() {
+  const pane = $("chartPane");
+  if (!res.rows.length) { pane.innerHTML = `<div class="empty">먼저 쿼리를 실행하세요.</div>`; return; }
+  const numIdx = res.cols.map((_, i) => i).filter(i => res.rows.slice(0, 50).some(r => isNumV(r[i])));
+  if (!numIdx.length) { pane.innerHTML = `<div class="empty">숫자 열이 있어야 차트를 그릴 수 있어요.</div>`; return; }
+  if (!chartCfg.y.length || chartCfg.y.some(i => i >= res.cols.length)) chartCfg.y = [numIdx.find(i => i !== chartCfg.x) ?? numIdx[0]];
+  if (chartCfg.x >= res.cols.length) chartCfg.x = 0;
+  pane.innerHTML = `<div class="chart-box"><div class="chart-ctl">
+    <label>종류<select id="cType"><option value="bar">막대</option><option value="line">선</option></select></label>
+    <label>가로 축<select id="cX">${res.cols.map((c, i) => `<option value="${i}">${html(c)}</option>`).join("")}</select></label>
+    <div><div style="font-size:12px;color:var(--muted);margin-bottom:3px">세로 축 (최대 3개)</div><div class="ychips">${numIdx.map(i => `<label><input type="checkbox" value="${i}" ${chartCfg.y.includes(i) ? "checked" : ""}>${html(res.cols[i])}</label>`).join("")}</div></div>
+  </div><canvas id="cv" role="img" aria-label="결과 차트"></canvas></div>`;
+  $("cType").value = chartCfg.type; $("cX").value = chartCfg.x;
+  $("cType").onchange = e => { chartCfg.type = e.target.value; paint(); };
+  $("cX").onchange = e => { chartCfg.x = +e.target.value; paint(); };
+  pane.querySelectorAll(".ychips input").forEach(c => c.onchange = () => {
+    const picked = [...pane.querySelectorAll(".ychips input:checked")].map(x => +x.value);
+    if (picked.length > 3) { c.checked = false; return; } chartCfg.y = picked; paint();
+  });
+  paint();
+}
+function paint() {
+  const cv = $("cv"); if (!cv) return;
+  const css = getComputedStyle(document.documentElement), col = n => css.getPropertyValue(n).trim();
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext("2d"); g.scale(dpr, dpr); g.clearRect(0, 0, W, H);
+  const rows = res.rows.slice(0, 200), ys = chartCfg.y, pal = [col("--c1"), col("--c2"), col("--c3")];
+  const vals = ys.map(y => rows.map(r => Number(r[y]) || 0)), max = Math.max(1e-9, ...vals.flat()), min = Math.min(0, ...vals.flat());
+  const L = 54, R = 14, T = 14, B = 54, pw = W - L - R, ph = H - T - B, y0 = v => T + ph - (v - min) / (max - min) * ph;
+  g.font = "11px ui-sans-serif,system-ui,sans-serif"; g.fillStyle = col("--muted"); g.strokeStyle = col("--line"); g.lineWidth = 1; g.textAlign = "right";
+  for (let k = 0; k <= 4; k++) { const v = min + (max - min) * k / 4, y = y0(v); g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke(); g.fillText(String(+v.toFixed(v < 10 ? 2 : 0)), L - 8, y + 4); }
+  const n = rows.length, step = pw / n, bw = Math.max(2, Math.min(40, step / (ys.length + 0.6)));
+  g.textAlign = "center";
+  rows.forEach((r, i) => {
+    const cx = L + step * (i + 0.5);
+    if (n <= 24 || i % Math.ceil(n / 24) === 0) { g.save(); g.translate(cx, H - B + 14); g.rotate(n > 10 ? -0.5 : 0); g.fillStyle = col("--muted"); g.textAlign = n > 10 ? "right" : "center"; g.fillText(plain(r[chartCfg.x]).slice(0, 12), 0, 0); g.restore(); }
+  });
+  ys.forEach((_, s) => {
+    g.fillStyle = g.strokeStyle = pal[s]; g.lineWidth = 2;
+    if (chartCfg.type === "bar") vals[s].forEach((v, i) => { const x = L + step * (i + 0.5) - (ys.length * bw) / 2 + s * bw; g.fillRect(x, Math.min(y0(v), y0(0)), bw - 1, Math.abs(y0(v) - y0(0)) || 1); });
+    else { g.beginPath(); vals[s].forEach((v, i) => { const x = L + step * (i + 0.5), y = y0(v); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); vals[s].forEach((v, i) => { g.beginPath(); g.arc(L + step * (i + 0.5), y0(v), 2.6, 0, 6.3); g.fill(); }); }
+  });
+  g.textAlign = "left"; ys.forEach((y, s) => { g.fillStyle = pal[s]; g.fillRect(L + s * 130, H - 16, 10, 10); g.fillStyle = col("--ink-2"); g.fillText(res.cols[y].slice(0, 14), L + s * 130 + 15, H - 7); });
+}
+window.addEventListener("resize", () => { if (!$("chartPane").hidden) paint(); });
+
+/* ---------- 조건으로 만들기 ---------- */
+const OPS = [["=", "같음"], ["<>", "다름"], [">=", "이상"], ["<=", "이하"], [">", "초과"], ["<", "미만"], ["LIKE", "포함"], ["IN", "목록(쉼표)"], ["NULL", "비어 있음"], ["NOTNULL", "비어 있지 않음"]];
+const isNumType = t => /INT|DOUBLE|FLOAT|DECIMAL|REAL/i.test(t || "");
+const colsOf = t => manifest.tables[t].columns;
+function drawBuilder() {
+  $("bTable").innerHTML = Object.keys(manifest.tables).map(t => `<option>${t}</option>`).join("");
+  $("bTable").onchange = drawBuilderCols; drawBuilderCols();
+  $("addCond").onclick = addCond; $("bMake").onclick = () => setSqlOnly(buildSql()); $("bRun").onclick = () => { setSqlOnly(buildSql()); run(); };
+}
+function setSqlOnly(sql) { $("sql").value = sql; paramVals = {}; currentId = null; currentBuiltin = null; onEdit(); syncStar(); }
+function drawBuilderCols() {
+  const t = $("bTable").value, cols = colsOf(t);
+  $("bCols").innerHTML = cols.map(c => `<label><input type="checkbox" value="${html(c.name)}" checked>${html(c.name)}</label>`).join("");
+  $("bOrder").innerHTML = `<option value="">(정렬 안 함)</option>` + cols.map(c => `<option>${html(c.name)}</option>`).join("");
+  $("conds").innerHTML = ""; addCond();
+}
+function addCond() {
+  const cols = colsOf($("bTable").value), d = document.createElement("div"); d.className = "cond";
+  d.innerHTML = `<select class="c">${cols.map(c => `<option>${html(c.name)}</option>`).join("")}</select><select class="o">${OPS.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select><input class="v" placeholder="값"><button class="btn text x" aria-label="조건 지우기">✕</button>`;
+  d.querySelector(".x").onclick = () => d.remove(); $("conds").append(d);
+}
+function lit(t, c, raw) { const ty = (colsOf(t).find(x => x.name === c) || {}).type, v = raw.trim(); return isNumType(ty) && v !== "" && !isNaN(Number(v)) ? String(Number(v)) : `'${esc(v)}'`; }
+function buildSql() {
+  const t = $("bTable").value, cols = [...$("bCols").querySelectorAll("input:checked")].map(i => q(i.value)), where = [];
+  for (const d of $("conds").children) {
+    const c = d.querySelector(".c").value, o = d.querySelector(".o").value, raw = d.querySelector(".v").value;
+    if (o === "NULL") where.push(`${q(c)} IS NULL`); else if (o === "NOTNULL") where.push(`${q(c)} IS NOT NULL`);
+    else if (raw.trim() === "") continue;
+    else if (o === "LIKE") where.push(`${q(c)} ILIKE '%${esc(raw.trim())}%'`);
+    else if (o === "IN") where.push(`${q(c)} IN (${raw.split(",").map(s => lit(t, c, s)).join(", ")})`);
+    else where.push(`${q(c)} ${o} ${lit(t, c, raw)}`);
+  }
+  const ord = $("bOrder").value;
+  return `SELECT ${cols.length ? cols.join(", ") : "*"}\nFROM ${q(t)}` + (where.length ? `\nWHERE ${where.join("\n  AND ")}` : "") + (ord ? `\nORDER BY ${q(ord)} ${$("bDir").value}` : "") + `\nLIMIT ${Math.max(1, parseInt($("bLimit").value) || 10000)}`;
+}
+$("toggleBuilder").onclick = () => { const b = $("builder"); b.classList.toggle("on"); $("toggleBuilder").classList.toggle("line", !b.classList.contains("on")); };
+
+/* ---------- 저장 · 폴더 목록 ---------- */
+let svFolder = "fav";
+function save() {
+  const list = mine(), title = $("qTitle").value.trim() || "제목 없는 쿼리", folder = $("qFolder").value === NEWF ? MINE : $("qFolder").value;
+  const item = { id: currentId || "q" + Date.now().toString(36), name: title, sql: $("sql").value, params: currentParams(), folder, updated: new Date().toISOString() };
+  const i = list.findIndex(x => x.id === item.id); i >= 0 ? list[i] = item : list.unshift(item);
+  currentId = item.id; currentBuiltin = null; store.set("miso.saved.v2", list);
+  drawFolderSelect(folder); drawFavs(); syncStar(); toast(`‘${folder}’ 폴더에 저장했어요`);
+}
+$("save").onclick = save;
+function folderList() {
+  const fav = favSet(), items = allItems(), mineF = myFolders(), builtF = [...new Set(builtins().map(x => x.folder))];
+  const row = (key, label, n) => `<button class="fl" data-k="${html(key)}" aria-current="${svFolder === key}"><span>${html(label)}</span><small>${n}</small></button>`;
+  return `<h3>바로가기</h3>` + row("fav", "★ 즐겨찾기", items.filter(x => fav.has(x.id)).length) + row("all", "전체", items.length) +
+    `<h3>기본 분석</h3>` + builtF.map(f => row("b:" + f, f, items.filter(x => x.builtin && x.folder === f).length)).join("") +
+    `<h3>내 폴더</h3>` + mineF.map(f => row("m:" + f, f, mine().filter(x => x.folder === f).length)).join("");
+}
+function drawSaved() {
+  const fav = favSet(), term = $("svSearch").value.trim().toLowerCase();
+  $("folderNav").innerHTML = folderList();
+  $("folderNav").querySelectorAll(".fl").forEach(b => b.onclick = () => { svFolder = b.dataset.k; drawSaved(); });
+  const [kind, name] = [svFolder.split(":")[0], svFolder.slice(svFolder.indexOf(":") + 1)];
+  let items = allItems();
+  if (svFolder === "fav") items = items.filter(x => fav.has(x.id));
+  else if (kind === "b") items = items.filter(x => x.builtin && x.folder === name);
+  else if (kind === "m") items = items.filter(x => !x.builtin && x.folder === name);
+  if (term) items = items.filter(x => (x.name + " " + (x.desc || "") + " " + x.sql).toLowerCase().includes(term));
+  $("svTitle").textContent = svFolder === "fav" ? "★ 즐겨찾기" : svFolder === "all" ? "전체" : kind === "b" ? `기본 분석 · ${name}` : name;
+  const userF = kind === "m" && name !== MINE; $("renFolder").hidden = $("delFolder").hidden = !userF;
+  const opts = myFolders().map(f => `<option>${html(f)}</option>`).join("");
+  $("svList").innerHTML = items.length ? items.map(x => `<div class="item">
+      <button class="star" data-s="${html(x.id)}" aria-pressed="${fav.has(x.id)}" aria-label="즐겨찾기">${fav.has(x.id) ? "★" : "☆"}</button>
+      <div class="grow"><b>${html(x.name)}</b><small>${html(x.builtin ? x.desc : x.sql.split("\n")[0].slice(0, 90))}</small></div>
+      <span class="tag">${x.builtin ? "기본 · " : ""}${html(x.folder)}</span>
+      <button class="btn line" data-o="${html(x.id)}">열기</button>
+      ${x.builtin ? `<button class="btn text" data-c="${html(x.id)}">내 쿼리로 복사</button>`
+        : `<select class="mv" data-m="${html(x.id)}" aria-label="폴더 옮기기">${opts.replace(`<option>${html(x.folder)}</option>`, `<option selected>${html(x.folder)}</option>`)}</select><button class="btn text" data-d="${html(x.id)}">삭제</button>`}
+    </div>`).join("") : `<div class="empty">${svFolder === "fav" ? "즐겨찾기한 쿼리가 없어요. 별(☆)을 눌러 담아 보세요." : "이 폴더에 쿼리가 없어요."}</div>`;
+  const L = $("svList");
+  L.querySelectorAll("[data-s]").forEach(b => b.onclick = () => toggleFav(b.dataset.s));
+  L.querySelectorAll("[data-o]").forEach(b => b.onclick = () => openItem(allItems().find(x => x.id === b.dataset.o), false));
+  L.querySelectorAll("[data-c]").forEach(b => b.onclick = () => {
+    const x = builtins().find(y => y.id === b.dataset.c), list = mine(), folder = kind === "m" ? name : MINE;
+    list.unshift({ id: "q" + Date.now().toString(36), name: x.name, sql: x.sql, params: x.params, folder, updated: new Date().toISOString() });
+    store.set("miso.saved.v2", list); drawSaved(); drawFavs(); toast(`‘${folder}’ 폴더에 복사했어요`);
+  });
+  L.querySelectorAll("[data-m]").forEach(sel => sel.onchange = () => { store.set("miso.saved.v2", mine().map(x => x.id === sel.dataset.m ? { ...x, folder: sel.value } : x)); drawSaved(); toast("폴더를 옮겼어요"); });
+  L.querySelectorAll("[data-d]").forEach(b => b.onclick = () => {
+    store.set("miso.saved.v2", mine().filter(x => x.id !== b.dataset.d));
+    const f = favSet(); f.delete(b.dataset.d); store.set("miso.favs", [...f]); drawSaved(); drawFavs(); toast("삭제했어요");
+  });
+}
+$("svSearch").oninput = drawSaved;
+$("newFolder").onclick = () => {
+  const name = (prompt("새 폴더 이름") || "").trim(); if (!name) return;
+  store.set("miso.folders", [...new Set([...store.get("miso.folders", []), name])]); svFolder = "m:" + name; drawSaved(); drawFolderSelect($("qFolder").value);
+};
+$("renFolder").onclick = () => {
+  const old = svFolder.slice(2), name = (prompt("새 이름", old) || "").trim(); if (!name || name === old) return;
+  store.set("miso.folders", store.get("miso.folders", []).map(f => f === old ? name : f));
+  store.set("miso.saved.v2", mine().map(x => x.folder === old ? { ...x, folder: name } : x)); svFolder = "m:" + name; drawSaved(); drawFolderSelect(name);
+};
+$("delFolder").onclick = () => {
+  const old = svFolder.slice(2);
+  store.set("miso.folders", store.get("miso.folders", []).filter(f => f !== old));
+  store.set("miso.saved.v2", mine().map(x => x.folder === old ? { ...x, folder: MINE } : x)); svFolder = "m:" + MINE; drawSaved(); drawFolderSelect(MINE); toast(`‘${old}’ 폴더를 지웠어요. 쿼리는 ‘${MINE}’ 로 옮겼어요`);
+};
+$("exportSaved").onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify({ queries: mine(), folders: store.get("miso.folders", []) }, null, 1)); toast("내 쿼리를 복사했어요"); } catch { toast("복사하지 못했어요"); } };
+$("importSaved").onclick = async () => {
+  let text = ""; try { text = await navigator.clipboard.readText(); } catch { text = prompt("내보낸 내용을 붙여넣으세요") || ""; }
+  try {
+    const inc = JSON.parse(text), qs = Array.isArray(inc) ? inc : inc.queries; if (!Array.isArray(qs)) throw 0;
+    const cur = mine(), ids = new Set(cur.map(x => x.id)), add = qs.filter(x => x && x.sql && !ids.has(x.id)).map(x => ({ ...x, folder: x.folder || MINE }));
+    store.set("miso.saved.v2", [...add, ...cur]); store.set("miso.folders", [...new Set([...store.get("miso.folders", []), ...(inc.folders || [])])]);
+    drawSaved(); drawFavs(); toast(`${add.length}개 가져왔어요`);
+  } catch { toast("가져올 수 있는 형식이 아니에요"); }
+};
+
+/* ---------- 데이터·API ---------- */
+function drawData() {
+  const total = Object.values(manifest.tables).reduce((sum, t) => sum + t.mb, 0);
+  $("dataMeta").textContent = `마지막 갱신 ${manifest.built_at} · 표 ${Object.keys(manifest.tables).length}개 · 합계 ${total.toFixed(1)}MB · 고객 전체 번호는 들어 있지 않아요`;
+  $("fileList").innerHTML = Object.entries(manifest.tables).map(([t, i]) => `<div class="item"><div class="grow"><button class="linkish" data-t="${html(t)}"><b class="mono" style="font-weight:600">${html(t)}</b><span>${html(dtab(t).title || "")}</span></button><small>${i.rows.toLocaleString()}행${i.period ? " · " + i.period[0] + " ~ " + i.period[1] : ""} · ${i.mb}MB</small></div><a class="btn line" href="data/${html(t)}.parquet" download>받기</a></div>`).join("");
+  $("fileList").querySelectorAll("[data-t]").forEach(b => b.onclick = () => openTable(b.dataset.t));
+  drawCode(); loadKeys();
+}
+let codeTab = "curl", lastKey = "";
+function drawCode() {
+  const key = lastKey || "<발급받은 API 키>", base = location.origin + "/api/v1";
+  $("exCode").textContent = codeTab === "curl"
+    ? `curl -H "Authorization: Bearer ${key}" \\\n     -o order_funnel.parquet \\\n     ${base}/data/order_funnel.parquet`
+    : `import duckdb, requests\n\nKEY = "${key}"\nBASE = "${base}"\nH = {"Authorization": f"Bearer {KEY}"}\n\ndb = duckdb.connect()\nfor t in ["agents", "order_funnel"]:\n    r = requests.get(f"{BASE}/data/{t}.parquet", headers=H)\n    r.raise_for_status()\n    open(f"{t}.parquet", "wb").write(r.content)\n    db.execute(f"CREATE VIEW {t} AS SELECT * FROM '{t}.parquet'")\n\nprint(db.execute("SELECT status, count(*) FROM order_funnel GROUP BY 1").df())`;
+  $("ct-curl").setAttribute("aria-selected", codeTab === "curl"); $("ct-py").setAttribute("aria-selected", codeTab === "py");
+}
+$("ct-curl").onclick = () => { codeTab = "curl"; drawCode(); };
+$("ct-py").onclick = () => { codeTab = "py"; drawCode(); };
+$("copyCode").onclick = async () => { try { await navigator.clipboard.writeText($("exCode").textContent); toast("복사했어요"); } catch { toast("복사하지 못했어요"); } };
+
+/* ---------- API 키 발급 ---------- */
+async function keyApi(method, path, body) {
+  try {
+    const r = await fetch(path, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+    let j = null; try { j = await r.json(); } catch {}
+    return { ok: r.ok, status: r.status, json: j };
+  } catch { return { ok: false, status: 0, json: null }; }
+}
+async function loadKeys() {
+  const r = await keyApi("GET", "/api/keys");
+  if (!r.json || (r.status !== 200 && r.status !== 403)) { $("keyMsg").textContent = "키 발급은 배포된 사이트에서만 쓸 수 있어요. 지금 화면은 로컬 미리보기예요."; $("issue").disabled = true; $("keyList").innerHTML = ""; return; }
+  if (!r.ok) { $("keyMsg").textContent = r.json.error || "키를 발급할 수 없어요."; $("issue").disabled = true; $("keyList").innerHTML = ""; return; }
+  $("issue").disabled = false; $("keyMsg").textContent = r.json.keys.length ? "" : "아직 만든 키가 없어요.";
+  $("keyList").innerHTML = r.json.keys.map(k => `<div class="item"><div class="grow"><b>${html(k.name)}</b><small><span class="mono">${html(k.prefix)}</span> · 만든 날 ${html(k.created.slice(0, 10))} · 만료 ${html(k.expires.slice(0, 10))}</small></div><button class="btn line" data-r="${html(k.id)}">폐기</button></div>`).join("");
+  $("keyList").querySelectorAll("[data-r]").forEach(b => b.onclick = async () => {
+    if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "한 번 더 누르면 폐기"; setTimeout(() => { b.dataset.armed = ""; b.textContent = "폐기"; }, 3000); return; }
+    const d = await keyApi("DELETE", "/api/keys/" + encodeURIComponent(b.dataset.r));
+    toast(d.ok ? "키를 폐기했어요" : (d.json && d.json.error) || "폐기하지 못했어요"); loadKeys();
+  });
+}
+$("issue").onclick = async () => {
+  $("issue").disabled = true;
+  const r = await keyApi("POST", "/api/keys", { name: $("keyName").value });
+  if (r.ok) { lastKey = r.json.key; $("keyText").textContent = lastKey; $("keyNew").hidden = false; $("keyName").value = ""; toast("API 키가 발급됐어요"); drawCode(); }
+  else $("keyMsg").textContent = (r.json && r.json.error) || "발급하지 못했어요";
+  await loadKeys();
+};
+$("copyKey").onclick = async () => { try { await navigator.clipboard.writeText($("keyText").textContent); toast("키를 복사했어요"); } catch { toast("복사하지 못했어요"); } };
+
+/* ---------- 시작 ---------- */
+boot().then(() => {
+  loadMe();
+  drawSchema(); drawPresetSelect(); drawBuilder(); drawFavs();
+  const last = store.get("miso.last", null), startHash = location.hash;   // 주소로 바로 연 화면(#/data 등)을 유지한다
+  setEditor(last?.sql || "SELECT status, count(*) AS 접수\nFROM order_funnel\nGROUP BY 1\nORDER BY 2 DESC", last?.params || {}, last?.title || "새 쿼리", null);
+  location.hash = startHash || "#/query"; route();
+  window.addEventListener("beforeunload", () => store.set("miso.last", { sql: $("sql").value, params: currentParams(), title: $("qTitle").value }));
+}).catch(e => { $("bootMsg").textContent = "불러오지 못했어요"; $("bootSub").textContent = String(e.message || e); document.querySelector("#boot .spin").style.display = "none"; });
+</script>
+</body>
+</html>

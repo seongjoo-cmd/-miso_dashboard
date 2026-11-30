@@ -1,0 +1,258 @@
+{
+ "tables": {
+  "agents": {
+   "title": "상담원",
+   "desc": "상담원 한 명이 한 줄이에요. 다른 표의 agent_id 가 여기 id 를 가리켜요.",
+   "source": "백메가 담당자명, 드라이브 상담원 폴더, 인사 명단(입퇴사일·팀·직책)을 이름으로 맞춰 만들어요.",
+   "use": "상담원 이름을 붙이거나 활동 중인 상담원만 거를 때 (active = 1).",
+   "columns": {
+    "id": "상담원 번호. 다른 표의 agent_id 와 같아요",
+    "name": "상담원 이름",
+    "extension": "내선 번호 (쓰지 않아 비어 있어요)",
+    "sync_dir": "드라이브 상담원 폴더 이름. 폴더가 없으면 비어 있어요",
+    "active": "1 = 활동 중. 퇴사자는 0, 재직 Agent 는 1, 재직 관리자·SV 는 최근 30일 안에 접수가 있으면 1",
+    "hubspot_owner_id": "HubSpot 담당자 ID (아직 비어 있어요)",
+    "hire_date": "입사일 (YYYY-MM-DD). 재입사한 사람은 가장 최근 입사일이에요",
+    "leave_date": "퇴사일 (YYYY-MM-DD). 비어 있으면 재직 중이거나 퇴사일을 모르는 경우예요(employment_status 로 구분)",
+    "team": "팀: Self / Cross / Retention / 관리자 / 교육",
+    "role": "직책: Agent / SV / SEM / SOM / POM / Lead / Intern",
+    "employment_status": "재직 또는 퇴사 (인사 명단 기준)",
+    "leave_basis": "퇴사일 근거: 입력 = 명단에 있음, 마지막 녹취로 추정, 마지막 접수로 추정(녹취가 없을 때), 재입사 전날로 가정, 미상 = 알 수 없음(활동 0)"
+   }
+  },
+  "calls": {
+   "title": "통화 녹취 (연결된 통화)",
+   "desc": "녹취 파일 하나가 통화 한 건이에요. 연결되어 녹음된 통화만 있고, 안 받은 통화는 없어요.",
+   "source": "드라이브 녹취 폴더의 파일 이름과 크기로 만들어요. 파일 내용은 열지 않아요. 통화시간은 폰 통화 기록(콜로그)이 있으면 그 값으로 바로잡아요.",
+   "use": "상담원별 통화량, 평균 통화시간(ATT), 짧은 통화 비율. 안 받은 통화까지 보려면 call_log 를 쓰세요.",
+   "columns": {
+    "id": "행 번호",
+    "agent_id": "상담원 번호 (agents.id)",
+    "customer_key": "고객 전화번호 해시. 같은 번호면 같은 값이고, 번호로 되돌릴 수 없어요",
+    "customer_masked": "가린 번호 (예: 010-****-1234)",
+    "customer_phone": "비어 있어요 (공유본에서 뺐어요)",
+    "started_at": "통화 시작 시각 (한국 시간, 글자 형태)",
+    "duration_sec": "통화시간(초)",
+    "duration_source": "통화시간을 어떻게 구했는지: calllog = 폰 통화 기록(정확), size·header = 파일로 추정",
+    "source_key": "중복 방지용 해시 (분석에는 안 써요)",
+    "file_bytes": "녹취 파일 크기(바이트)",
+    "drive_file_id": "비어 있어요 (공유본에서 뺐어요)",
+    "archived_at": "드라이브 백업 폴더로 옮긴 시각",
+    "uploaded_at": "드라이브에 올라온 시각",
+    "contracted": "드라이브 '계약완료' 폴더에 있던 녹취면 1. 계약 기준으로는 쓰지 않아요",
+    "customer_id": "고객 ID. 번호가 바뀐 고객도 같은 값이에요. 고객 수를 셀 때는 customer_key 대신 이걸 쓰세요"
+   }
+  },
+  "call_log": {
+   "title": "폰 통화 기록(콜로그)",
+   "desc": "상담원 폰에 남은 통화 기록이에요. 안 받은 발신, 부재중, 수신까지 모두 있어요.",
+   "source": "상담원 폰의 통화 백업(SMS Backup & Restore)을 드라이브에서 읽어요. 상담원마다 시작일이 달라요(대부분 9~10월). 일부 상담원은 없어요.",
+   "use": "연결률, 발신 시도 수, 시간대별 연결률. 통화시간이 가장 정확해요.",
+   "columns": {
+    "id": "행 번호",
+    "agent_id": "상담원 번호",
+    "customer_key": "고객 전화번호 해시. 같은 번호면 같은 값이고, 번호로 되돌릴 수 없어요",
+    "customer_masked": "가린 번호",
+    "customer_phone": "비어 있어요 (공유본에서 뺐어요)",
+    "started_at": "통화를 걸거나 받기 시작한 시각",
+    "duration_sec": "통화시간(초). 안 받으면 0",
+    "call_type": "1 = 수신, 2 = 발신, 3 = 부재중, 5 = 거절",
+    "customer_id": "고객 ID. 번호가 바뀐 고객도 같은 값이에요. 고객 수를 셀 때는 customer_key 대신 이걸 쓰세요"
+   }
+  },
+  "messages": {
+   "title": "문자 기록",
+   "desc": "상담원 폰의 문자 한 건이 한 줄이에요. 번호·시각·방향만 있고 내용은 없어요.",
+   "source": "상담원 폰의 문자 백업을 드라이브에서 읽어요. 상담원마다 마지막 시각이 달라서 일부는 끊겨 있어요.",
+   "use": "보낸 문자 수, 고객 답장 비율. 후처리 분석은 after_work 를 쓰세요.",
+   "columns": {
+    "id": "행 번호",
+    "agent_id": "상담원 번호",
+    "customer_key": "고객 전화번호 해시. 같은 번호면 같은 값이고, 번호로 되돌릴 수 없어요",
+    "customer_masked": "가린 번호",
+    "customer_phone": "비어 있어요 (공유본에서 뺐어요)",
+    "sent_at": "문자 시각",
+    "box": "1 = 받은 문자, 2 = 보낸 문자",
+    "kind": "sms 또는 mms",
+    "customer_id": "고객 ID. 번호가 바뀐 고객도 같은 값이에요. 고객 수를 셀 때는 customer_key 대신 이걸 쓰세요"
+   }
+  },
+  "after_work": {
+   "title": "후처리 (보낸 문자)",
+   "desc": "상담원이 보낸 문자 한 건이 한 줄이에요. 통화가 끝난 뒤 15분 안에 보낸 문자는 '통화연계', 아니면 '단독'으로 나눠 둬요.",
+   "source": "messages 의 보낸 문자와 calls 의 통화 종료 시각을 맞춰서 계산해요. 기준 15분은 설정값이라 바꾸고 다시 계산할 수 있어요.",
+   "use": "통화 직후 문자를 얼마나 보내는지, 상담원별 후처리 비교.",
+   "columns": {
+    "id": "행 번호",
+    "agent_id": "상담원 번호",
+    "kind": "후처리 종류 (지금은 '문자'뿐)",
+    "started_at": "문자를 보낸 시각",
+    "customer_key": "고객 전화번호 해시. 같은 번호면 같은 값이고, 번호로 되돌릴 수 없어요",
+    "link": "통화연계 = 통화 끝나고 15분 안, 단독 = 그 밖",
+    "gap_sec": "직전 연결 통화가 끝난 뒤 몇 초 만에 보냈는지 (24시간 안, 없으면 비어 있어요)",
+    "call_ended_at": "그 통화가 끝난 시각",
+    "customer_id": "고객 ID. 번호가 바뀐 고객도 같은 값이에요. 고객 수를 셀 때는 customer_key 대신 이걸 쓰세요"
+   }
+  },
+  "install_status": {
+   "title": "백메가 접수",
+   "desc": "백메가 접수 한 건이 한 줄이에요. 접수일시를 계약 시점으로 봐요.",
+   "source": "백메가 접수 리스트 엑셀을 매일 읽어 접수번호 단위로 쌓아요. 주민번호·계좌·주소는 가져오지 않아요.",
+   "use": "접수·설치·취소 건수, 설치율, 개통까지 걸린 기간.",
+   "columns": {
+    "order_ref": "백메가 접수번호",
+    "customer_key": "휴대폰 번호 해시 (없으면 연락처)",
+    "alt_customer_key": "연락처 번호 해시 (휴대폰과 다를 때만)",
+    "agent_id": "담당 상담원 (담당자명이 상담원 이름과 같을 때)",
+    "agent_name": "백메가 담당자명 그대로",
+    "carrier": "통신사",
+    "product_type": "인터넷 또는 모바일",
+    "product": "상품명",
+    "status_raw": "백메가 진행상황 원문",
+    "status": "정리한 상태: 접수 / 진행중 / 설치완료 / 취소 (환수일자가 있으면 취소)",
+    "settle_status": "정산 진행상황",
+    "ordered_at": "접수일시 (계약 시점)",
+    "registered_at": "등록일시",
+    "opened_at": "개통일시 (설치 완료)",
+    "clawback_at": "환수일시",
+    "settled_at": "정산일",
+    "paid_at": "송금일",
+    "first_seen": "이 DB 가 처음 본 시각",
+    "last_seen": "가장 최근에 읽은 시각",
+    "customer_id": "고객 ID. 번호가 바뀐 고객도 같은 값이에요. 고객 수를 셀 때는 customer_key 대신 이걸 쓰세요"
+   }
+  },
+  "install_status_history": {
+   "title": "접수 상태 변화 이력",
+   "desc": "백메가 접수의 진행상황이 바뀔 때마다 한 줄씩 쌓여요.",
+   "source": "백메가 엑셀을 읽을 때 이전과 다르면 기록해요. 백메가 시트는 한 달치만 남아서 변화를 따로 쌓아요.",
+   "use": "접수가 언제 어떤 상태로 바뀌었는지 추적.",
+   "columns": {
+    "id": "행 번호",
+    "order_ref": "백메가 접수번호",
+    "status_raw": "그때의 진행상황 원문",
+    "status": "그때의 정리된 상태",
+    "seen_at": "변화를 본 시각"
+   }
+  },
+  "order_funnel": {
+   "title": "접수별 퍼널",
+   "desc": "접수 한 건당 한 줄로, 접수 전에 통화와 문자를 몇 번 했는지, 얼마나 걸렸는지를 미리 계산해 둔 표예요.",
+   "source": "install_status 의 접수일시 이전의 calls·call_log·messages 를 같은 고객(고객 ID)으로 모아 계산해요.",
+   "use": "상담원별 접수까지 통화 횟수, 첫 통화에서 접수까지, 접수에서 개통까지 걸린 기간. 가장 먼저 써 볼 표예요.",
+   "columns": {
+    "order_ref": "백메가 접수번호",
+    "customer_key": "고객 전화번호 해시. 같은 번호면 같은 값이고, 번호로 되돌릴 수 없어요",
+    "agent_id": "담당 상담원 (백메가 담당자). 성과를 인정하는 상담원이에요",
+    "status": "접수 / 진행중 / 설치완료 / 취소",
+    "ordered_at": "접수일시",
+    "opened_at": "개통일시",
+    "first_call_at": "접수 전 첫 연결 통화 시각",
+    "calls_before": "접수 전 연결 통화 수",
+    "talk_sec_before": "그 통화시간 합(초)",
+    "sms_sent_before": "접수 전 보낸 문자 수",
+    "attempts_logged": "접수 전 발신 시도 수 (안 받은 것 포함, 콜로그 기준. 콜로그가 없는 상담원은 비어 있어요)",
+    "agents_involved": "접수 전에 이 고객과 통화·문자한 상담원 수",
+    "last_touch_agent_id": "접수 직전에 마지막으로 통화·문자한 상담원",
+    "last_touch_at": "그 시각",
+    "last_touch_basis": "call = 통화, sms = 문자",
+    "agent_matches": "담당자와 마지막 접촉 상담원이 같으면 1, 다르면 0",
+    "days_first_call_to_order": "첫 통화에서 접수까지 걸린 일수",
+    "days_order_to_open": "접수에서 개통까지 걸린 일수",
+    "computed_at": "이 줄을 계산한 시각",
+    "customer_id": "고객 ID. 번호가 바뀐 고객도 같은 값이에요. 고객 수를 셀 때는 customer_key 대신 이걸 쓰세요"
+   }
+  },
+  "customers": {
+   "title": "고객",
+   "desc": "고객 한 명이 한 줄이에요. 번호가 바뀌었거나 번호가 둘인 고객도 한 명으로 묶여 있어요.",
+   "source": "통화·문자·접수에 나온 번호마다 고객을 만들고, 같은 사람이라는 증거(백메가에 번호 둘 적힘, HubSpot 같은 연락처)가 있으면 합쳐요.",
+   "use": "고객 수 세기(customer_key 가 아니라 customer_id 로), 고객당 통화 횟수.",
+   "columns": {
+    "customer_id": "고객 ID. 번호와 상관없는 임의의 번호예요",
+    "hubspot_contact_id": "HubSpot 연락처 ID (아직 비어 있어요)",
+    "created_at": "이 고객을 처음 만든 시각"
+   }
+  },
+  "hubspot_deals": {
+   "title": "HubSpot 계약 딜",
+   "desc": "HubSpot 에서 계약 완료된 딜이에요.",
+   "source": "HubSpot 토큰을 연결하면 채워져요. 아직 연결 전이라 비어 있어요.",
+   "use": "HubSpot 계약일 기준으로 비교할 때.",
+   "empty": "HubSpot 토큰을 연결하기 전이라 아직 데이터가 없어요.",
+   "columns": {
+    "deal_id": "HubSpot 딜 ID",
+    "customer_key": "고객 전화번호 해시. 같은 번호면 같은 값이고, 번호로 되돌릴 수 없어요",
+    "contracted_at": "계약 완료 단계가 된 시각",
+    "created_at": "딜 생성 시각",
+    "close_date": "종료일 (사람이 적는 값)",
+    "modified_at": "마지막 수정 시각",
+    "stage_times": "단계별로 처음 들어간 시각 (JSON 글자)",
+    "owner_id": "HubSpot 담당자 ID",
+    "synced_at": "가져온 시각",
+    "customer_id": "고객 ID. 번호가 바뀐 고객도 같은 값이에요. 고객 수를 셀 때는 customer_key 대신 이걸 쓰세요"
+   }
+  },
+  "hubspot_contracts": {
+   "title": "HubSpot 계약 고객",
+   "desc": "HubSpot 에서 계약 완료된 딜의 고객 번호 목록이에요.",
+   "source": "HubSpot 토큰을 연결하면 채워져요.",
+   "use": "계약한 고객인지 확인할 때.",
+   "empty": "HubSpot 토큰을 연결하기 전이라 아직 데이터가 없어요.",
+   "columns": {
+    "customer_key": "고객 전화번호 해시. 같은 번호면 같은 값이고, 번호로 되돌릴 수 없어요",
+    "deal_id": "HubSpot 딜 ID",
+    "synced_at": "가져온 시각",
+    "customer_id": "고객 ID. 번호가 바뀐 고객도 같은 값이에요. 고객 수를 셀 때는 customer_key 대신 이걸 쓰세요"
+   }
+  },
+  "deal_attribution": {
+   "title": "딜 귀속 상담원",
+   "desc": "HubSpot 계약 딜이 어느 상담원 성과인지 계산한 표예요.",
+   "source": "hubspot_deals 와 통화·문자로 계산해요. HubSpot 연결 후에 채워져요.",
+   "use": "HubSpot 계약일 기준 상담원 성과.",
+   "empty": "HubSpot 딜이 들어오기 전이라 아직 데이터가 없어요.",
+   "columns": {
+    "deal_id": "HubSpot 딜 ID",
+    "customer_key": "고객 전화번호 해시. 같은 번호면 같은 값이고, 번호로 되돌릴 수 없어요",
+    "contracted_at": "계약 완료 시각",
+    "agent_id": "귀속된 상담원 (접촉이 없으면 비어 있어요)",
+    "basis": "귀속 근거: call = 통화, sms = 문자, none = 접촉 없음",
+    "touched_at": "근거가 된 마지막 접촉 시각",
+    "gap_days": "마지막 접촉에서 계약까지 일수",
+    "installed_at": "백메가에서 설치완료가 된 시각",
+    "computed_at": "계산한 시각",
+    "customer_id": "고객 ID. 번호가 바뀐 고객도 같은 값이에요. 고객 수를 셀 때는 customer_key 대신 이걸 쓰세요"
+   }
+  },
+  "breaks": {
+   "title": "쉬는시간·비통화 시간",
+   "desc": "휴식, 식사, 교육 같은 통화하지 않은 시간이에요.",
+   "source": "입력하는 경로가 아직 없어요.",
+   "use": "근무시간과 통화 가동률을 계산할 때.",
+   "empty": "입력 경로가 아직 없어서 비어 있어요.",
+   "columns": {
+    "id": "행 번호",
+    "agent_id": "상담원 번호",
+    "started_at": "시작 시각",
+    "ended_at": "끝 시각",
+    "kind": "휴식 / 식사 / 교육 / 후처리 / 기타"
+   }
+  },
+  "agent_stints": {
+   "title": "상담원 입퇴사 이력",
+   "desc": "상담원의 입사 기록 한 건이 한 줄이에요. 재입사한 사람은 여러 줄이에요.",
+   "source": "인사 명단(퇴사자·재직자). 퇴사일이 비어 있으면 재입사 전날이나 마지막 녹취일로 추정해요.",
+   "use": "근속 기간 계산, 재입사 확인.",
+   "columns": {
+    "id": "행 번호",
+    "agent_id": "상담원 번호 (agents.id)",
+    "hire_date": "입사일",
+    "leave_date": "퇴사일 (재직 중이거나 모르면 비어 있어요)",
+    "leave_basis": "퇴사일 근거: 입력 / 마지막 녹취로 추정 / 마지막 접수로 추정 / 재입사 전날로 가정 / 미상",
+    "team": "그때의 팀",
+    "role": "그때의 직책"
+   }
+  }
+ }
+}

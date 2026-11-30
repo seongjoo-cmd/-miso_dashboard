@@ -1,0 +1,17 @@
+# 복사해서 wrangler.toml 로 만들고 값을 채우세요. (wrangler.toml 은 저장소에 올라가지 않아요)
+name = "miso-analytics"
+pages_build_output_dir = "../site"
+compatibility_date = "2024-11-01"
+
+[vars]
+# 로그인할 수 있는 사람들(쉼표로 구분). 바꾸려면 여기를 고치고 다시 배포하세요.
+ALLOWED_EMAILS = "a@example.com,b@example.com"
+# 로그인 쿠키 유효 시간(시간)
+SESSION_HOURS = "12"
+# API 키를 발급받을 수 있는 사람. 비우면 ALLOWED_EMAILS 와 같아요.
+KEY_ISSUERS = ""
+
+# API 키·비밀번호 해시를 담는 저장소: `wrangler kv namespace create KEYS` 로 만든 id 를 넣으세요
+[[kv_namespaces]]
+binding = "KEYS"
+id = "<KV 네임스페이스 ID>"

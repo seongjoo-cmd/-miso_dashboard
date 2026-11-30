@@ -1,0 +1,386 @@
+[
+ {
+  "id": "agent_month",
+  "folder": "상담원 성과",
+  "fav": true,
+  "name": "상담원별 지표",
+  "desc": "연결 통화, 일평균, ATT, 짧은 통화 비율, 접수·설치·설치율. 접수는 백메가 접수일시 기준이에요.",
+  "params": [
+   {
+    "key": "from",
+    "label": "시작일",
+    "default": "2026-11-01"
+   },
+   {
+    "key": "to",
+    "label": "끝(이 날 전까지)",
+    "default": "2026-12-01"
+   }
+  ],
+  "sql": "WITH c AS (\n  SELECT agent_id, COUNT(*) AS 연결통화, COUNT(DISTINCT substr(started_at,1,10)) AS 통화일수,\n         AVG(duration_sec) AS att, AVG((duration_sec<10)::INT) AS 짧은\n  FROM calls WHERE duration_sec>0 AND started_at >= '{{from}}' AND started_at < '{{to}}' GROUP BY 1),\no AS (\n  SELECT agent_id, COUNT(*) AS 접수, SUM((status='설치완료')::INT) AS 설치, SUM((status='취소')::INT) AS 취소\n  FROM order_funnel WHERE ordered_at >= '{{from}}' AND ordered_at < '{{to}}' GROUP BY 1)\nSELECT a.name AS 상담원, c.연결통화, round(c.연결통화*1.0/c.통화일수,1) AS 일평균, round(c.att) AS ATT_초,\n       round(100*c.짧은,1) AS 짧은통화_pct, o.접수, o.설치, o.취소, round(100.0*o.설치/o.접수,1) AS 설치율_pct\nFROM agents a LEFT JOIN c ON c.agent_id=a.id LEFT JOIN o ON o.agent_id=a.id\nWHERE c.연결통화>0 OR o.접수>0 ORDER BY o.접수 DESC NULLS LAST"
+ },
+ {
+  "id": "daily_calls",
+  "folder": "상담원 성과",
+  "name": "일별 연결 통화",
+  "desc": "날짜별 연결 통화 수와 통화한 상담원 수, 인당 평균.",
+  "params": [
+   {
+    "key": "from",
+    "label": "시작일",
+    "default": "2026-11-01"
+   },
+   {
+    "key": "to",
+    "label": "끝(이 날 전까지)",
+    "default": "2026-12-01"
+   }
+  ],
+  "sql": "SELECT substr(started_at,1,10) AS 날짜, COUNT(*) AS 연결통화, COUNT(DISTINCT agent_id) AS 상담원수,\n       round(COUNT(*)*1.0/COUNT(DISTINCT agent_id)) AS 인당\nFROM calls WHERE duration_sec>0 AND started_at >= '{{from}}' AND started_at < '{{to}}'\nGROUP BY 1 ORDER BY 1"
+ },
+ {
+  "id": "call_length",
+  "folder": "상담원 성과",
+  "name": "통화 길이 분포",
+  "desc": "연결된 통화가 10초 미만, 1분 미만, 3분 미만, 3분 이상 중 어디에 몰리는지.",
+  "params": [
+   {
+    "key": "from",
+    "label": "시작일",
+    "default": "2026-11-01"
+   },
+   {
+    "key": "to",
+    "label": "끝(이 날 전까지)",
+    "default": "2026-12-01"
+   }
+  ],
+  "sql": "SELECT CASE WHEN duration_sec<10 THEN '1) 10초 미만' WHEN duration_sec<60 THEN '2) 10~59초'\n            WHEN duration_sec<180 THEN '3) 1~3분' ELSE '4) 3분 이상' END AS 구간,\n       COUNT(*) AS 통화, round(100.0*COUNT(*)/SUM(COUNT(*)) OVER (),1) AS 비율_pct\nFROM calls WHERE duration_sec>0 AND started_at >= '{{from}}' AND started_at < '{{to}}'\nGROUP BY 1 ORDER BY 1"
+ },
+ {
+  "id": "hour_connect",
+  "folder": "연결·시간대",
+  "fav": true,
+  "name": "시간대별 연결률",
+  "desc": "폰 통화 기록(콜로그)의 발신 기준. 연결 = 통화시간이 0보다 큼.",
+  "params": [
+   {
+    "key": "from",
+    "label": "시작일",
+    "default": "2026-10-01"
+   },
+   {
+    "key": "to",
+    "label": "끝(이 날 전까지)",
+    "default": "2026-11-30"
+   }
+  ],
+  "sql": "SELECT hour(started_at::TIMESTAMP) AS 시, COUNT(*) AS 발신,\n       round(100.0*SUM((duration_sec>0)::INT)/COUNT(*),1) AS 연결률_pct,\n       round(100.0*SUM((duration_sec>=30)::INT)/COUNT(*),1) AS 통화30초이상_pct\nFROM call_log WHERE call_type=2 AND started_at >= '{{from}}' AND started_at < '{{to}}'\nGROUP BY 1 HAVING COUNT(*)>=100 ORDER BY 1"
+ },
+ {
+  "id": "weekday_connect",
+  "folder": "연결·시간대",
+  "name": "요일별 연결률",
+  "desc": "요일마다 발신이 얼마나 연결되는지(콜로그 기준).",
+  "params": [
+   {
+    "key": "from",
+    "label": "시작일",
+    "default": "2026-10-01"
+   },
+   {
+    "key": "to",
+    "label": "끝(이 날 전까지)",
+    "default": "2026-11-30"
+   }
+  ],
+  "sql": "SELECT CASE dayofweek(started_at::TIMESTAMP) WHEN 1 THEN '월' WHEN 2 THEN '화' WHEN 3 THEN '수' WHEN 4 THEN '목'\n            WHEN 5 THEN '금' WHEN 6 THEN '토' ELSE '일' END AS 요일,\n       COUNT(*) AS 발신, round(100.0*SUM((duration_sec>0)::INT)/COUNT(*),1) AS 연결률_pct\nFROM call_log WHERE call_type=2 AND started_at >= '{{from}}' AND started_at < '{{to}}'\nGROUP BY dayofweek(started_at::TIMESTAMP), 1 ORDER BY (dayofweek(started_at::TIMESTAMP)+6)%7"
+ },
+ {
+  "id": "agent_connect",
+  "folder": "연결·시간대",
+  "name": "상담원별 연결률",
+  "desc": "콜로그가 있는 상담원의 발신 수와 연결률. 콜로그가 없는 상담원은 나오지 않아요.",
+  "params": [
+   {
+    "key": "from",
+    "label": "시작일",
+    "default": "2026-11-01"
+   },
+   {
+    "key": "to",
+    "label": "끝(이 날 전까지)",
+    "default": "2026-12-01"
+   }
+  ],
+  "sql": "SELECT a.name AS 상담원, COUNT(*) AS 발신, round(100.0*SUM((c.duration_sec>0)::INT)/COUNT(*),1) AS 연결률_pct,\n       round(AVG(c.duration_sec) FILTER (WHERE c.duration_sec>0)) AS 평균통화_초\nFROM call_log c JOIN agents a ON a.id=c.agent_id\nWHERE c.call_type=2 AND c.started_at >= '{{from}}' AND c.started_at < '{{to}}'\nGROUP BY a.name HAVING COUNT(*)>=200 ORDER BY 3 DESC"
+ },
+ {
+  "id": "monthly_orders",
+  "folder": "접수·설치",
+  "fav": true,
+  "name": "월별 접수·설치·취소",
+  "desc": "월별 접수 건수와 설치완료, 취소, 설치율. 기간 설정 없이 전체를 봐요.",
+  "params": [],
+  "sql": "SELECT substr(ordered_at,1,7) AS 월, COUNT(*) AS 접수, SUM((status='설치완료')::INT) AS 설치,\n       SUM((status='취소')::INT) AS 취소, round(100.0*SUM((status='설치완료')::INT)/COUNT(*),1) AS 설치율_pct\nFROM order_funnel GROUP BY 1 ORDER BY 1"
+ },
+ {
+  "id": "calls_before",
+  "folder": "접수·설치",
+  "fav": true,
+  "name": "접수까지 통화 횟수 분포",
+  "desc": "접수 전에 연결된 통화가 몇 번이었는지(취소 제외, 8은 8회 이상).",
+  "params": [
+   {
+    "key": "from",
+    "label": "시작일",
+    "default": "2026-10-01"
+   },
+   {
+    "key": "to",
+    "label": "끝(이 날 전까지)",
+    "default": "2026-12-01"
+   }
+  ],
+  "sql": "SELECT least(calls_before,8) AS 통화횟수, COUNT(*) AS 접수,\n       round(100.0*COUNT(*)/SUM(COUNT(*)) OVER (),1) AS 비율_pct\nFROM order_funnel\nWHERE ordered_at >= '{{from}}' AND ordered_at < '{{to}}' AND status<>'취소' AND calls_before>0\nGROUP BY 1 ORDER BY 1"
+ },
+ {
+  "id": "agent_calls_before",
+  "folder": "접수·설치",
+  "name": "상담원별 접수까지 통화",
+  "desc": "접수 한 건당 평균 통화 횟수와 누적 통화 시간(분). 접수 30건 이상 상담원.",
+  "params": [
+   {
+    "key": "from",
+    "label": "시작일",
+    "default": "2026-10-01"
+   },
+   {
+    "key": "to",
+    "label": "끝(이 날 전까지)",
+    "default": "2026-12-01"
+   }
+  ],
+  "sql": "SELECT a.name AS 상담원, COUNT(*) AS 접수, round(AVG(f.calls_before),1) AS 평균통화횟수,\n       round(AVG(f.talk_sec_before)/60.0,1) AS 평균누적_분\nFROM order_funnel f JOIN agents a ON a.id=f.agent_id\nWHERE f.ordered_at >= '{{from}}' AND f.ordered_at < '{{to}}' AND f.status<>'취소' AND f.calls_before>0\nGROUP BY a.name HAVING COUNT(*)>=30 ORDER BY 3 DESC"
+ },
+ {
+  "id": "leadtime",
+  "folder": "접수·설치",
+  "name": "상담원별 리드타임",
+  "desc": "첫 통화에서 접수까지, 접수에서 개통까지 걸린 일수(중앙값).",
+  "params": [
+   {
+    "key": "from",
+    "label": "시작일",
+    "default": "2026-10-01"
+   },
+   {
+    "key": "to",
+    "label": "끝(이 날 전까지)",
+    "default": "2026-12-01"
+   }
+  ],
+  "sql": "SELECT a.name AS 상담원, COUNT(*) AS 접수,\n       round(median(f.days_first_call_to_order),1) AS 첫통화_접수_일,\n       round(median(f.days_order_to_open),1) AS 접수_개통_일,\n       round(quantile_cont(f.days_order_to_open,0.75),1) AS 접수_개통_75퍼센타일_일\nFROM order_funnel f JOIN agents a ON a.id=f.agent_id\nWHERE f.ordered_at >= '{{from}}' AND f.ordered_at < '{{to}}' AND f.status<>'취소'\nGROUP BY a.name HAVING COUNT(*)>=20 ORDER BY 2 DESC"
+ },
+ {
+  "id": "cancel_rate",
+  "folder": "접수·설치",
+  "name": "상담원별 취소율",
+  "desc": "접수 대비 취소 비율이 높은 순서. 접수 30건 이상 상담원.",
+  "params": [
+   {
+    "key": "from",
+    "label": "시작일",
+    "default": "2026-11-01"
+   },
+   {
+    "key": "to",
+    "label": "끝(이 날 전까지)",
+    "default": "2026-12-01"
+   }
+  ],
+  "sql": "SELECT a.name AS 상담원, COUNT(*) AS 접수, SUM((f.status='취소')::INT) AS 취소,\n       round(100.0*SUM((f.status='취소')::INT)/COUNT(*),1) AS 취소율_pct,\n       round(100.0*SUM((f.status='설치완료')::INT)/COUNT(*),1) AS 설치율_pct\nFROM order_funnel f JOIN agents a ON a.id=f.agent_id\nWHERE f.ordered_at >= '{{from}}' AND f.ordered_at < '{{to}}'\nGROUP BY a.name HAVING COUNT(*)>=30 ORDER BY 4 DESC"
+ },
+ {
+  "id": "afterwork",
+  "folder": "후처리·문자",
+  "fav": true,
+  "name": "후처리 문자",
+  "desc": "보낸 문자 중 통화 끝나고 15분 안에 보낸 비율(통화연계). 문자 데이터가 끊긴 상담원은 건수가 적어요.",
+  "params": [
+   {
+    "key": "from",
+    "label": "시작일",
+    "default": "2026-11-01"
+   },
+   {
+    "key": "to",
+    "label": "끝(이 날 전까지)",
+    "default": "2026-12-01"
+   }
+  ],
+  "sql": "SELECT a.name AS 상담원, COUNT(*) AS 보낸문자,\n       SUM((w.link='통화연계')::INT) AS 통화연계,\n       round(100.0*SUM((w.link='통화연계')::INT)/COUNT(*),1) AS 통화연계_pct,\n       round(median(w.gap_sec) FILTER (WHERE w.link='통화연계')) AS 통화후_중앙_초\nFROM after_work w JOIN agents a ON a.id=w.agent_id\nWHERE w.started_at >= '{{from}}' AND w.started_at < '{{to}}'\nGROUP BY a.name ORDER BY 2 DESC"
+ },
+ {
+  "id": "sms_delay",
+  "folder": "후처리·문자",
+  "name": "통화 후 문자까지 걸린 시간",
+  "desc": "통화가 끝나고 24시간 안에 문자를 보낸 경우, 얼마 만에 보냈는지 분포.",
+  "params": [
+   {
+    "key": "from",
+    "label": "시작일",
+    "default": "2026-11-01"
+   },
+   {
+    "key": "to",
+    "label": "끝(이 날 전까지)",
+    "default": "2026-12-01"
+   }
+  ],
+  "sql": "SELECT CASE WHEN gap_sec<=60 THEN '1) 1분 이내' WHEN gap_sec<=300 THEN '2) 5분 이내' WHEN gap_sec<=900 THEN '3) 15분 이내'\n            WHEN gap_sec<=3600 THEN '4) 1시간 이내' ELSE '5) 1시간 초과' END AS 경과,\n       COUNT(*) AS 문자, round(100.0*COUNT(*)/SUM(COUNT(*)) OVER (),1) AS 비율_pct\nFROM after_work WHERE gap_sec IS NOT NULL AND started_at >= '{{from}}' AND started_at < '{{to}}'\nGROUP BY 1 ORDER BY 1"
+ },
+ {
+  "id": "sms_reply",
+  "folder": "후처리·문자",
+  "name": "상담원별 문자 답장 비율",
+  "desc": "보낸 문자 대비 받은 문자 비율. 문자 데이터가 끊긴 상담원은 기간 일부만 반영돼요.",
+  "params": [
+   {
+    "key": "from",
+    "label": "시작일",
+    "default": "2026-11-01"
+   },
+   {
+    "key": "to",
+    "label": "끝(이 날 전까지)",
+    "default": "2026-12-01"
+   }
+  ],
+  "sql": "SELECT a.name AS 상담원, SUM((m.box=2)::INT) AS 보낸, SUM((m.box=1)::INT) AS 받은,\n       round(100.0*SUM((m.box=1)::INT)/NULLIF(SUM((m.box=2)::INT),0),1) AS 답장비율_pct\nFROM messages m JOIN agents a ON a.id=m.agent_id\nWHERE m.sent_at >= '{{from}}' AND m.sent_at < '{{to}}'\nGROUP BY a.name HAVING SUM((m.box=2)::INT)>=100 ORDER BY 4 DESC"
+ },
+ {
+  "id": "recall",
+  "folder": "고객",
+  "name": "고객당 통화 횟수",
+  "desc": "기간 중 한 고객(번호가 바뀐 경우도 한 사람)에게 연결된 통화가 몇 번이었는지.",
+  "params": [
+   {
+    "key": "from",
+    "label": "시작일",
+    "default": "2026-11-01"
+   },
+   {
+    "key": "to",
+    "label": "끝(이 날 전까지)",
+    "default": "2026-12-01"
+   }
+  ],
+  "sql": "WITH g AS (\n  SELECT customer_id, COUNT(*) AS n FROM calls\n  WHERE duration_sec>0 AND customer_id IS NOT NULL AND started_at >= '{{from}}' AND started_at < '{{to}}'\n  GROUP BY 1)\nSELECT least(n,6) AS 통화수_6은6회이상, COUNT(*) AS 고객수,\n       round(100.0*COUNT(*)/SUM(COUNT(*)) OVER (),1) AS 비율_pct\nFROM g GROUP BY 1 ORDER BY 1"
+ },
+ {
+  "id": "repeat_gap",
+  "folder": "고객",
+  "name": "재통화 간격 분포",
+  "desc": "같은 고객에게 다시 통화하기까지 걸린 시간의 분포.",
+  "params": [
+   {
+    "key": "from",
+    "label": "시작일",
+    "default": "2026-11-01"
+   },
+   {
+    "key": "to",
+    "label": "끝(이 날 전까지)",
+    "default": "2026-12-01"
+   }
+  ],
+  "sql": "WITH c AS (\n  SELECT customer_id, started_at::TIMESTAMP AS t FROM calls\n  WHERE duration_sec>0 AND customer_id IS NOT NULL AND started_at >= '{{from}}' AND started_at < '{{to}}'),\ng AS (\n  SELECT date_diff('minute', lag(t) OVER (PARTITION BY customer_id ORDER BY t), t)/60.0 AS h FROM c)\nSELECT CASE WHEN h<=1 THEN '1) 1시간 이내' WHEN h<=24 THEN '2) 24시간 이내' WHEN h<=72 THEN '3) 3일 이내' ELSE '4) 3일 초과' END AS 간격,\n       COUNT(*) AS 재통화, round(100.0*COUNT(*)/SUM(COUNT(*)) OVER (),1) AS 비율_pct\nFROM g WHERE h IS NOT NULL GROUP BY 1 ORDER BY 1"
+ },
+ {
+  "id": "team_perf",
+  "folder": "근속·팀",
+  "fav": true,
+  "name": "팀별 성과",
+  "desc": "Self, Cross, Retention 팀별 접수, 설치율, 인당 접수, 접수까지 통화 횟수. 상담원(Agent) 직책만 봐요.",
+  "params": [
+   {
+    "key": "from",
+    "label": "시작일",
+    "default": "2026-11-01"
+   },
+   {
+    "key": "to",
+    "label": "끝(이 날 전까지)",
+    "default": "2026-12-01"
+   }
+  ],
+  "sql": "SELECT a.team AS 팀, COUNT(DISTINCT a.id) AS 상담원수, COUNT(*) AS 접수, SUM((f.status='설치완료')::INT) AS 설치,\n       round(100.0*SUM((f.status='설치완료')::INT)/COUNT(*),1) AS 설치율_pct,\n       round(COUNT(*)*1.0/COUNT(DISTINCT a.id),1) AS 인당접수,\n       round(AVG(f.calls_before) FILTER (WHERE f.calls_before>0),1) AS 접수까지_통화\nFROM order_funnel f JOIN agents a ON a.id=f.agent_id\nWHERE a.role='Agent' AND f.ordered_at >= '{{from}}' AND f.ordered_at < '{{to}}'\nGROUP BY a.team ORDER BY 3 DESC"
+ },
+ {
+  "id": "tenure_bucket",
+  "folder": "근속·팀",
+  "fav": true,
+  "name": "근속 구간별 성과",
+  "desc": "접수한 시점에 입사한 지 얼마나 됐는지로 나눠 비교해요. 접수 건수, 상담원 수, 설치율, 취소율.",
+  "params": [
+   {
+    "key": "from",
+    "label": "시작일",
+    "default": "2026-05-01"
+   },
+   {
+    "key": "to",
+    "label": "끝(이 날 전까지)",
+    "default": "2026-12-01"
+   }
+  ],
+  "sql": "SELECT CASE WHEN t<=30 THEN '1) 입사 30일 이내' WHEN t<=90 THEN '2) 1~3개월' WHEN t<=180 THEN '3) 3~6개월'\n            WHEN t<=365 THEN '4) 6~12개월' ELSE '5) 1년 이상' END AS 근속,\n       COUNT(*) AS 접수, COUNT(DISTINCT agent_id) AS 상담원수,\n       round(100.0*SUM((status='설치완료')::INT)/COUNT(*),1) AS 설치율_pct,\n       round(100.0*SUM((status='취소')::INT)/COUNT(*),1) AS 취소율_pct\nFROM (SELECT f.agent_id, f.status, date_diff('day', a.hire_date::DATE, f.ordered_at::TIMESTAMP::DATE) AS t\n      FROM order_funnel f JOIN agents a ON a.id=f.agent_id\n      WHERE a.role='Agent' AND a.hire_date IS NOT NULL AND f.ordered_at >= '{{from}}' AND f.ordered_at < '{{to}}')\nGROUP BY 1 ORDER BY 1"
+ },
+ {
+  "id": "tenure_month",
+  "folder": "근속·팀",
+  "name": "입사 N개월차 성과",
+  "desc": "입사한 지 몇 개월째에 접수가 얼마나 나오는지(12는 12개월 이상). 신입이 올라오는 속도를 봐요.",
+  "params": [
+   {
+    "key": "from",
+    "label": "시작일",
+    "default": "2026-05-01"
+   },
+   {
+    "key": "to",
+    "label": "끝(이 날 전까지)",
+    "default": "2026-12-01"
+   }
+  ],
+  "sql": "SELECT least(m,12) AS 입사_개월차, COUNT(*) AS 접수, COUNT(DISTINCT agent_id) AS 상담원수,\n       round(COUNT(*)*1.0/COUNT(DISTINCT agent_id),1) AS 인당접수,\n       round(100.0*SUM((status='설치완료')::INT)/COUNT(*),1) AS 설치율_pct\nFROM (SELECT f.agent_id, f.status, date_diff('month', a.hire_date::DATE, f.ordered_at::TIMESTAMP::DATE) AS m\n      FROM order_funnel f JOIN agents a ON a.id=f.agent_id\n      WHERE a.role='Agent' AND a.hire_date IS NOT NULL AND f.ordered_at >= '{{from}}' AND f.ordered_at < '{{to}}')\nGROUP BY 1 ORDER BY 1"
+ },
+ {
+  "id": "agent_tenure",
+  "folder": "근속·팀",
+  "name": "상담원별 근속과 성과",
+  "desc": "상담원마다 입사일, 기간 끝 시점의 근속(개월), 접수, 설치율을 나란히. 퇴사자는 퇴사일까지가 근속이에요.",
+  "params": [
+   {
+    "key": "from",
+    "label": "시작일",
+    "default": "2026-11-01"
+   },
+   {
+    "key": "to",
+    "label": "끝(이 날 전까지)",
+    "default": "2026-12-01"
+   }
+  ],
+  "sql": "SELECT a.name AS 상담원, a.team AS 팀, a.hire_date AS 입사일, a.employment_status AS 상태,\n       round(date_diff('day', a.hire_date::DATE, least(coalesce(a.leave_date, '{{to}}')::DATE, '{{to}}'::DATE))/30.4,1) AS 근속_개월,\n       COUNT(f.order_ref) AS 접수, round(100.0*SUM((f.status='설치완료')::INT)/NULLIF(COUNT(f.order_ref),0),1) AS 설치율_pct\nFROM agents a LEFT JOIN order_funnel f ON f.agent_id=a.id AND f.ordered_at >= '{{from}}' AND f.ordered_at < '{{to}}'\nWHERE a.role='Agent' AND a.hire_date IS NOT NULL\nGROUP BY a.name, a.team, a.hire_date, a.employment_status, a.leave_date\nHAVING COUNT(f.order_ref)>0 ORDER BY 근속_개월 DESC"
+ },
+ {
+  "id": "leaver_tenure",
+  "folder": "근속·팀",
+  "name": "퇴사 상담원의 근속 기간",
+  "desc": "퇴사일을 아는 상담원이 입사 후 얼마나 다니다 나갔는지. 우리 데이터에 통화·접수가 있는 상담원만이에요.",
+  "params": [],
+  "sql": "SELECT CASE WHEN d<=30 THEN '1) 1개월 이내' WHEN d<=90 THEN '2) 1~3개월' WHEN d<=180 THEN '3) 3~6개월' ELSE '4) 6개월 이상' END AS 근속,\n       COUNT(*) AS 퇴사자\nFROM (SELECT date_diff('day', hire_date::DATE, leave_date::DATE) AS d FROM agents\n      WHERE employment_status='퇴사' AND role='Agent' AND hire_date IS NOT NULL AND leave_date IS NOT NULL)\nGROUP BY 1 ORDER BY 1"
+ }
+]
