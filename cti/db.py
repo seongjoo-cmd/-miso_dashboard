@@ -106,6 +106,10 @@ CREATE TABLE IF NOT EXISTS hubspot_deals (
     stage_times   TEXT,          -- 단계별 진입 시각 JSON {"단계 이름": "YYYY-MM-DD HH:MM:SS", ...}
     owner_id      TEXT,          -- 허브스팟 딜 담당자 ID
     synced_at     TEXT,
+    deal_source   TEXT,          -- 허브스팟 Lead Source 원문(예: Customer_Internet_Self)
+    lead_type     TEXT,          -- deal_source 로 가른 유형: self | cross | retention | bb | manual
+    lost_reason   TEXT,          -- 인터넷 Lost Reason (lost_reason_int_new). 유효 리드 판정용
+    stage         TEXT,          -- 딜의 현재 단계 이름(예: 전화 시도, 상품 제안, Closed lost)
     PRIMARY KEY (deal_id, customer_key)
 );
 CREATE INDEX IF NOT EXISTS idx_hubspot_deals_customer ON hubspot_deals(customer_key);
@@ -208,6 +212,9 @@ CREATE TABLE IF NOT EXISTS order_funnel (
     agent_matches     INTEGER,            -- 담당자 = 마지막 접촉자면 1, 아니면 0, 접촉 없으면 NULL
     days_first_call_to_order REAL,        -- 첫 통화 → 접수(일)
     days_order_to_open       REAL,        -- 접수 → 개통(일)
+    deal_id           TEXT,               -- 연결된 허브스팟 딜(같은 고객의 딜 중 접수 전에 만들어진 가장 최근 것). 없으면 NULL
+    deal_source       TEXT,               -- 그 딜의 Lead Source
+    lead_type         TEXT,               -- self | cross | retention | bb | manual. 딜을 못 찾으면 NULL
     computed_at       TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_order_funnel_agent ON order_funnel(agent_id, ordered_at);
@@ -385,7 +392,10 @@ _ADDED_COLUMNS = [("calls", "drive_file_id", "TEXT"), ("calls", "archived_at", "
                   ("calls", "uploaded_at", "TEXT"), ("calls", "contracted", "INTEGER NOT NULL DEFAULT 0"),
                   ("calls", "customer_phone", "TEXT"), ("agents", "hubspot_owner_id", "TEXT"),
                   ("agents", "hire_date", "TEXT"), ("agents", "leave_date", "TEXT"), ("agents", "team", "TEXT"),
-                  ("agents", "role", "TEXT"), ("agents", "employment_status", "TEXT"), ("agents", "leave_basis", "TEXT")]
+                  ("agents", "role", "TEXT"), ("agents", "employment_status", "TEXT"), ("agents", "leave_basis", "TEXT"),
+                  ("hubspot_deals", "deal_source", "TEXT"), ("hubspot_deals", "lead_type", "TEXT"),
+                  ("hubspot_deals", "lost_reason", "TEXT"), ("hubspot_deals", "stage", "TEXT"),
+                  ("order_funnel", "deal_id", "TEXT"), ("order_funnel", "deal_source", "TEXT"), ("order_funnel", "lead_type", "TEXT")]
 
 
 def _migrate(conn) -> None:

@@ -24,6 +24,9 @@ DROP_IF_EMPTY = ["hubspot_deals", "hubspot_contracts", "deal_attribution"]
 BLANK_COLUMNS = [("calls", "customer_phone"), ("call_log", "customer_phone"), ("messages", "customer_phone"),
                  ("calls", "drive_file_id")]
 HASH_COLUMNS = {"customer_key", "alt_customer_key", "source_key"}   # 해시(16진수)라 번호 모양 검사에서 뺀다
+# 허브스팟이 붙인 숫자 번호(딜·연락처 ID)는 11~12자리라 번호 모양과 우연히 겹친다. 전화번호가 아니라서 검사에서 뺀다.
+ID_COLUMNS = {("customers", "hubspot_contact_id"), ("deal_attribution", "deal_id"), ("hubspot_contracts", "deal_id"),
+              ("hubspot_deals", "deal_id"), ("order_funnel", "deal_id")}
 # 전화번호 모양: 01x-xxx(x)-xxxx / 01xxxxxxxxx / +82
 PATTERNS = ["*01[016789]-[0-9][0-9][0-9]*-[0-9][0-9][0-9][0-9]*",
             "*01[016789][0-9][0-9][0-9][0-9][0-9][0-9][0-9]*",
@@ -62,7 +65,7 @@ def find_leaks(db: sqlite3.Connection) -> list[str]:
         leaks.append("settings.customer_hash_key: 비밀키가 남음")
     for t in sorted(existing):
         for _, col, typ, *_ in db.execute(f"PRAGMA table_info({t})").fetchall():
-            if col in HASH_COLUMNS or not (typ or "").upper().startswith(("TEXT", "VARCHAR", "")):
+            if col in HASH_COLUMNS or (t, col) in ID_COLUMNS or not (typ or "").upper().startswith(("TEXT", "VARCHAR", "")):
                 continue
             where = " OR ".join(f"{col} GLOB ?" for _ in PATTERNS)
             n = db.execute(f"SELECT COUNT(*) FROM {t} WHERE {col} IS NOT NULL AND ({where})", PATTERNS).fetchone()[0]

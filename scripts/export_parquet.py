@@ -18,7 +18,7 @@ from pathlib import Path
 SKIP = {"customer_phones", "settings"}
 # 표마다 기간을 보여 줄 시각 열
 TIME_COL = {"calls": "started_at", "call_log": "started_at", "messages": "sent_at", "after_work": "started_at", "install_status": "ordered_at",
-            "order_funnel": "ordered_at", "install_status_history": "seen_at", "hubspot_deals": "contracted_at", "breaks": "started_at"}          # customer_phones 는 customer_id 를 붙이는 데만 쓴다
+            "order_funnel": "ordered_at", "install_status_history": "seen_at", "hubspot_deals": "created_at", "breaks": "started_at"}          # customer_phones 는 customer_id 를 붙이는 데만 쓴다
 
 
 def main() -> int:

@@ -55,6 +55,20 @@ class OrderFunnelTest(unittest.TestCase):
         self.assertEqual((r["last_touch_agent_id"], r["last_touch_basis"], r["agent_matches"], r["sms_sent_before"],
                           r["agents_involved"]), (self.aid["이서준"], "sms", 0, 1, 2))
 
+    def test_links_latest_deal_created_before_order(self):
+        hk = ingest.hash_key(self.conn)
+        key = ingest.customer_key(hk, "01011112222")
+        for deal, created, src, typ in [("d_old", "2026-09-01 10:00:00", "Customer_Internet_Self", "self"),
+                                        ("d_new", "2026-10-01 10:00:00", "deepclean-rfq", "cross"),
+                                        ("d_after", "2026-10-05 10:00:00", "Internet_manual_Retention", "retention")]:
+            self.conn.execute("INSERT INTO hubspot_deals(deal_id, customer_key, created_at, deal_source, lead_type) VALUES (?, ?, ?, ?, ?)",
+                              (deal, key, created, src, typ))
+        baekmega.ingest_records(self.conn, [order("o1", "김민지", datetime(2026, 10, 2, 12, 0))])
+        r = self.row()
+        self.assertEqual((r["deal_id"], r["deal_source"], r["lead_type"]), ("d_new", "deepclean-rfq", "cross"))   # 접수 뒤 딜은 제외, 가장 최근 것
+        baekmega.ingest_records(self.conn, [order("o2", "김민지", datetime(2026, 8, 1, 12, 0), phone="010-9999-0000")])
+        self.assertIsNone(self.row("o2")["lead_type"])                                                          # 딜이 없으면 NULL
+
     def test_no_touch_and_attempts(self):
         baekmega.ingest_records(self.conn, [order("o1", "김민지", datetime(2026, 10, 2, 12, 0))])
         r = self.row()

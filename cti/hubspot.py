@@ -28,6 +28,14 @@ API = "https://api.hubapi.com"
 PIPELINE_ID = "17405288"      # 777. Internet Sales
 WON_STAGE_ID = "44106420"     # 계약 완료(Closed won)
 WON_ENTERED_PROP = f"hs_date_entered_{WON_STAGE_ID}"  # 딜이 '계약 완료' 단계가 된 시각(없으면 closedate)
+DEAL_PROPS = ("hs_lastmodifieddate", "hubspot_owner_id", "closedate", "createdate", "deal_source", "lost_reason_int_new", "dealstage")
+ALL_CREATED_FROM = "2026-02-01"   # 전체 딜 모드: 이 날짜 이후 생성된 딜만(계약 안 된 딜 포함)
+# 유효 리드에서 빼는 로스트 사유(집계 기준표: 주주야.md)
+INVALID_LOST = ("8. 중복 리드", "14. 번호 오류 (결번/수신정지)", "17. 테스트", "17. 일괄 lost 처리")
+RETENTION_SOURCES = {"Internet_retention_manual_USIM", "Internet_retention_manual_Additional_place", "Internet_manual_Retention",
+                     "Internet_retention_manual_Inbound", "Internet_retention_manual_Referral"}
+CROSS_SOURCES = {"cart_WATER_PURIFIER", "cart_WASHER_DRYER", "moving_Concierge", "package", "Customer_Internet_App",
+                 "Moving_pre_package", "Moving_package", "moving-package"}
 PAGE = 100
 ASSOC_CHUNK = 500             # v4 연결 일괄 조회는 한 번에 1000개까지
 CONTACT_CHUNK = 100           # 연락처 일괄 조회 한 번에 100개
@@ -43,6 +51,21 @@ class HubspotError(Exception):
 def token() -> str | None:
     t = os.environ.get("HUBSPOT_TOKEN", "").strip()
     return t or None
+
+
+def lead_type(source: str | None) -> str:
+    """Lead Source(deal_source) → 리드 유형. 기준은 집계 기준표 SQL(전체소스_주별_평균비교.sql)과 같다.
+    값이 없으면 (none) 로 보고 self 로 둔다(기준표의 ELSE 와 동일)."""
+    s = (source or "").strip()
+    if s in RETENTION_SOURCES:
+        return "retention"
+    if "-rfq" in s or s.startswith("Internet_cross_") or s.endswith("Booking flow") or s in CROSS_SOURCES:
+        return "cross"
+    if s == "Customer_Internet_bb":
+        return "bb"
+    if s.startswith("Internet_manual_"):
+        return "manual"
+    return "self"
 
 
 def _request(method: str, path: str, body: dict | None = None) -> dict:
@@ -95,9 +118,22 @@ def _won_deals(since_ms: int, after: str | None, stage_ids: tuple[str, ...] = (W
             {"propertyName": "hs_lastmodifieddate", "operator": "GTE", "value": str(since_ms)},
         ]}],
         "sorts": [{"propertyName": "hs_lastmodifieddate", "direction": "ASCENDING"}],
-        "properties": ["hs_lastmodifieddate", "hubspot_owner_id", "closedate", "createdate",
-                       *[f"hs_date_entered_{i}" for i in stage_ids]], "limit": PAGE, **({"after": after} if after else {}),
+        "properties": [*DEAL_PROPS, *[f"hs_date_entered_{i}" for i in stage_ids]], "limit": PAGE, **({"after": after} if after else {}),
     })
+
+
+def _all_deals(since_ms: int, after: str | None, stage_ids: tuple[str, ...] = (WON_STAGE_ID,)) -> dict:
+    """계약 여부와 상관없이 ALL_CREATED_FROM 이후 생성된 777 파이프라인 딜 전부(수정 시각 순)."""
+    created = int(datetime.fromisoformat(ALL_CREATED_FROM).timestamp() * 1000)
+    return _request("POST", "/crm/v3/objects/deals/search", {
+        "filterGroups": [{"filters": [
+            {"propertyName": "pipeline", "operator": "EQ", "value": PIPELINE_ID},
+            {"propertyName": "createdate", "operator": "GTE", "value": str(created)},
+            {"propertyName": "hs_lastmodifieddate", "operator": "GTE", "value": str(since_ms)},
+        ]}],
+        "sorts": [{"propertyName": "hs_lastmodifieddate", "direction": "ASCENDING"}],
+        "properties": [*DEAL_PROPS, *[f"hs_date_entered_{i}" for i in stage_ids]], "limit": PAGE,
+        **({"after": after} if after else {})})
 
 
 def _contact_ids(deal_ids: list[str]) -> dict[str, list[str]]:
@@ -137,27 +173,32 @@ def _ms(value, default: int) -> int:
         return default
 
 
-def _state(conn) -> dict:
+def _state(conn, key: str = "hubspot_state") -> dict:
     try:
-        return json.loads(get_setting(conn, "hubspot_state") or "{}")
+        return json.loads(get_setting(conn, key) or "{}")
     except ValueError:
         return {}
 
 
-def _save_state(conn, st: dict) -> None:
-    set_setting(conn, "hubspot_state", json.dumps(st))
+def _save_state(conn, st: dict, key: str = "hubspot_state") -> None:
+    set_setting(conn, key, json.dumps(st))
 
 
-def sync(conn, budget: float = 20.0, full: bool = False) -> dict:
-    """계약 완료 딜을 가져와 hubspot_contracts 를 채운다. 시간이 다 되면 위치를 저장하고 멈춘다(done=False)."""
+def sync(conn, budget: float = 20.0, full: bool = False, scope: str = "won") -> dict:
+    """scope="won": 계약 완료 딜을 가져와 hubspot_contracts 를 채운다. scope="all": ALL_CREATED_FROM 이후 생성된 모든 딜(계약 안 된 것 포함)을
+    hubspot_deals 에만 넣는다(계약 고객 표·귀속은 계약 완료 딜만). 시간이 다 되면 위치를 저장하고 멈춘다(done=False)."""
+    won_only = scope != "all"
+    fetch = _won_deals if won_only else _all_deals
+    skey = "hubspot_state" if won_only else "hubspot_state_all"
     if not _lock.acquire(blocking=False):
         return {"busy": True, "done": False}
     started = time.time()
     try:
         if full:
-            conn.execute("DELETE FROM hubspot_contracts")
-            _save_state(conn, {})
-        st = _state(conn)
+            if won_only:
+                conn.execute("DELETE FROM hubspot_contracts")
+            _save_state(conn, {}, skey)
+        st = _state(conn, skey)
         run_start = st.get("run_start") or _now_ms()
         since, after, seen = int(st.get("since") or 0), st.get("after"), int(st.get("seen") or 0)
         deals = keys = 0
@@ -165,7 +206,7 @@ def sync(conn, budget: float = 20.0, full: bool = False) -> dict:
         stages = _stages(conn)
         try:
             while True:
-                page = _won_deals(since, after, tuple(stages))
+                page = fetch(since, after, tuple(stages))
                 results = page.get("results", [])
                 ids = [str(d["id"]) for d in results]
                 assoc = _contact_ids(ids) if ids else {}
@@ -175,8 +216,13 @@ def sync(conn, budget: float = 20.0, full: bool = False) -> dict:
                 props = {str(d["id"]): d.get("properties") or {} for d in results}
                 for deal_id in ids:
                     pr = props[deal_id]
-                    won_at = local_time(pr.get(WON_ENTERED_PROP) or pr.get("closedate"))
+                    stage_id = str(pr.get("dealstage") or "")
+                    is_won = won_only or stage_id == WON_STAGE_ID        # 계약 완료 딜만 계약 시각·계약 고객으로 센다
+                    won_at = local_time(pr.get(WON_ENTERED_PROP) or pr.get("closedate")) if is_won else None
+                    stage_name = stages.get(stage_id) if stage_id else None
                     owner = str(pr.get("hubspot_owner_id") or "") or None
+                    source = (pr.get("deal_source") or "").strip() or None
+                    lost = (pr.get("lost_reason_int_new") or "").strip() or None
                     times = {name: local_time(pr.get(f"hs_date_entered_{sid}")) for sid, name in stages.items()}
                     times_json = json.dumps({k: v for k, v in times.items() if v}, ensure_ascii=False)
                     extra = (local_time(pr.get("createdate")), local_time(pr.get("closedate")),
@@ -188,19 +234,24 @@ def sync(conn, budget: float = 20.0, full: bool = False) -> dict:
                             if ph:
                                 key = customer_key(hk, ph[0])
                                 ks.append(key)
-                                rows.append((key, deal_id, now))
-                                deal_rows.append((deal_id, key, won_at, *extra, owner, now))
+                                if is_won:
+                                    rows.append((key, deal_id, now))
+                                deal_rows.append((deal_id, key, won_at, *extra, owner, now, source, lead_type(source), lost, stage_name))
                         if ks:
                             contact_links.append((cid, ks))
+                    if not won_only and not any(r[0] == deal_id for r in deal_rows):  # 번호를 모르는 미계약 딜도 리드 수에는 센다
+                        deal_rows.append((deal_id, "", None, *extra, owner, now, source, lead_type(source), lost, stage_name))
                 conn.executemany("INSERT OR IGNORE INTO hubspot_contracts(customer_key, deal_id, synced_at) "
                                  "VALUES (?, ?, ?)", rows)
                 conn.executemany(
                     "INSERT INTO hubspot_deals(deal_id, customer_key, contracted_at, created_at, close_date, "
-                    "modified_at, stage_times, owner_id, synced_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                    "modified_at, stage_times, owner_id, synced_at, deal_source, lead_type, lost_reason, stage) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                     "ON CONFLICT(deal_id, customer_key) DO UPDATE SET contracted_at = excluded.contracted_at, "
                     "created_at = excluded.created_at, close_date = excluded.close_date, "
                     "modified_at = excluded.modified_at, stage_times = excluded.stage_times, "
-                    "owner_id = excluded.owner_id, synced_at = excluded.synced_at", deal_rows)
+                    "owner_id = excluded.owner_id, synced_at = excluded.synced_at, deal_source = excluded.deal_source, "
+                    "lead_type = excluded.lead_type, lost_reason = excluded.lost_reason, stage = excluded.stage", deal_rows)
                 for cid, ks in contact_links:  # 한 연락처의 번호들은 한 고객. 연락처 ID가 같으면 번호가 바뀌어도 같은 고객
                     customers.link(conn, ks, "hubspot", contact_id=cid)
                 deals += len(ids)
@@ -208,8 +259,9 @@ def sync(conn, budget: float = 20.0, full: bool = False) -> dict:
                 seen += len(ids)
                 nxt = (page.get("paging") or {}).get("next", {}).get("after")
                 if not nxt or not results:  # 끝까지 읽음 → 다음 회차는 이번 시작 시각(조금 겹치게)부터
-                    _save_state(conn, {"since": max(run_start - OVERLAP_MS, 0)})
-                    set_setting(conn, "hubspot_last_ok", datetime.now().isoformat(sep=" ", timespec="seconds"))
+                    _save_state(conn, {"since": max(run_start - OVERLAP_MS, 0)}, skey)
+                    set_setting(conn, "hubspot_last_ok" if won_only else "hubspot_all_last_ok",
+                                datetime.now().isoformat(sep=" ", timespec="seconds"))
                     set_setting(conn, "hubspot_error", "")
                     conn.commit()
                     attribution.recompute(conn)  # 딜·통화가 바뀌었을 수 있으니 귀속을 다시 계산
@@ -217,7 +269,7 @@ def sync(conn, budget: float = 20.0, full: bool = False) -> dict:
                 after = nxt
                 if seen >= RESTART_AFTER:  # 검색 한도(1만 건) 전에 수정 시각 기준으로 새로 시작
                     since, after, seen = _ms(results[-1].get("properties", {}).get("hs_lastmodifieddate"), since), None, 0
-                _save_state(conn, {"since": since, "after": after, "seen": seen, "run_start": run_start})
+                _save_state(conn, {"since": since, "after": after, "seen": seen, "run_start": run_start}, skey)
                 conn.commit()
                 if time.time() - started > budget:
                     return {"done": False, "deals": deals, "keys": keys}

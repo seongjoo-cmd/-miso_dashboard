@@ -114,6 +114,10 @@ def recompute_orders(conn) -> dict:
     for r in conn.execute(f"SELECT customer_key, started_at, agent_id FROM call_log "
                           f"WHERE call_type = 2 AND customer_key IN ({keys_sql})").fetchall():
         logs[r["customer_key"]].append((r["started_at"], r["agent_id"]))
+    deals = defaultdict(list)   # 고객 번호 → [(딜 생성 시각, deal_id, deal_source, lead_type)]
+    for r in conn.execute(f"SELECT customer_key, created_at, deal_id, deal_source, lead_type FROM hubspot_deals "
+                          f"WHERE created_at IS NOT NULL AND customer_key IN ({keys_sql})").fetchall():
+        deals[r["customer_key"]].append((r["created_at"], r["deal_id"], r["deal_source"], r["lead_type"]))
     has_log = {r[0] for r in conn.execute("SELECT DISTINCT agent_id FROM call_log").fetchall()}
     now = datetime.now().isoformat(sep=" ", timespec="seconds")
     n = 0
@@ -132,11 +136,13 @@ def recompute_orders(conn) -> dict:
         attempts = (sum(1 for k in keys for x in logs.get(k, []) if x[0] <= at)
                     if o["agent_id"] in has_log else None)
         first = cs[0][0] if cs else None
+        cand = sorted(d for k in keys for d in deals.get(k, []) if d[0] <= at)   # 접수 전에 만들어진 딜 중 가장 최근 것
+        deal = cand[-1] if cand else (None, None, None, None)
         conn.execute(
             "INSERT INTO order_funnel(order_ref, customer_key, agent_id, status, ordered_at, opened_at, first_call_at, "
             "calls_before, talk_sec_before, sms_sent_before, attempts_logged, agents_involved, last_touch_agent_id, "
-            "last_touch_at, last_touch_basis, agent_matches, days_first_call_to_order, days_order_to_open, computed_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+            "last_touch_at, last_touch_basis, agent_matches, days_first_call_to_order, days_order_to_open, deal_id, deal_source, lead_type, computed_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
             "ON CONFLICT(order_ref) DO UPDATE SET customer_key = excluded.customer_key, agent_id = excluded.agent_id, "
             "status = excluded.status, ordered_at = excluded.ordered_at, opened_at = excluded.opened_at, "
             "first_call_at = excluded.first_call_at, calls_before = excluded.calls_before, "
@@ -145,12 +151,14 @@ def recompute_orders(conn) -> dict:
             "last_touch_agent_id = excluded.last_touch_agent_id, last_touch_at = excluded.last_touch_at, "
             "last_touch_basis = excluded.last_touch_basis, agent_matches = excluded.agent_matches, "
             "days_first_call_to_order = excluded.days_first_call_to_order, "
-            "days_order_to_open = excluded.days_order_to_open, computed_at = excluded.computed_at",
+            "days_order_to_open = excluded.days_order_to_open, deal_id = excluded.deal_id, "
+            "deal_source = excluded.deal_source, lead_type = excluded.lead_type, computed_at = excluded.computed_at",
             (o["order_ref"], o["customer_key"], o["agent_id"], o["status"], at, o["opened_at"], first,
              len(cs), sum(x[1] for x in cs), len(ms), attempts, len({t[1] for t in touches}),
              last[1] if last else None, last[0] if last else None, last[2] if last else None,
              (1 if last[1] == o["agent_id"] else 0) if last and o["agent_id"] else None,
-             _days(first, at) if first else None, _days(at, o["opened_at"]) if o["opened_at"] else None, now))
+             _days(first, at) if first else None, _days(at, o["opened_at"]) if o["opened_at"] else None,
+             deal[1], deal[2], deal[3], now))
         n += 1
     conn.commit()
     return {"orders": n}

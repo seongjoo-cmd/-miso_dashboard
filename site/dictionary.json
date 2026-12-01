@@ -160,7 +160,10 @@
     "days_first_call_to_order": "첫 통화에서 접수까지 걸린 일수",
     "days_order_to_open": "접수에서 개통까지 걸린 일수",
     "computed_at": "이 줄을 계산한 시각",
-    "customer_id": "고객 ID. 번호가 바뀐 고객도 같은 값이에요. 고객 수를 셀 때는 customer_key 대신 이걸 쓰세요"
+    "customer_id": "고객 ID. 번호가 바뀐 고객도 같은 값이에요. 고객 수를 셀 때는 customer_key 대신 이걸 쓰세요",
+    "deal_id": "이 접수에 붙인 허브스팟 딜 번호. 같은 고객의 딜 중 접수 이전에 만들어진 가장 최근 딜이다.",
+    "deal_source": "붙은 딜의 유입 경로 원문.",
+    "lead_type": "붙은 딜의 리드 유형 (self / cross / retention / bb / manual). 딜이 안 붙으면 비어 있다."
    }
   },
   "customers": {
@@ -190,7 +193,11 @@
     "stage_times": "단계별로 처음 들어간 시각 (JSON 글자)",
     "owner_id": "HubSpot 담당자 ID",
     "synced_at": "가져온 시각",
-    "customer_id": "고객 ID. 번호가 바뀐 고객도 같은 값이에요. 고객 수를 셀 때는 customer_key 대신 이걸 쓰세요"
+    "customer_id": "고객 ID. 번호가 바뀐 고객도 같은 값이에요. 고객 수를 셀 때는 customer_key 대신 이걸 쓰세요",
+    "deal_source": "허브스팟 딜의 유입 경로 원문 (예: Customer_Internet_Self, moving-concierge-rfq).",
+    "lead_type": "유입 경로를 집계 기준표대로 묶은 리드 유형: self / cross / retention / bb / manual.",
+    "lost_reason": "계약 미완료 사유(허브스팟 lost_reason_int_new). 계약 완료 딜은 비어 있다.",
+    "stage": "딜의 현재 단계 (리드 유입, 전화 시도, 전화 연결, 상품 제안, 정보 확인, 계약 완료, Closed lost)."
    }
   },
   "hubspot_contracts": {

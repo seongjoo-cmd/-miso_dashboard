@@ -40,6 +40,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .nav a[aria-current="page"]{color:var(--ink);background:var(--soft)}
 .nav .sp{flex:1}
 .nav .meta{color:var(--muted);font-size:12.5px;margin-right:10px}
+.adm-asof{margin:6px 0 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.adm-asof b{font-size:15px}
 .loadst{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:99px;font-size:12.5px;color:var(--muted);max-width:min(58vw,680px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:6px}
 .loadst:hover{background:var(--soft);color:var(--ink)}
 .loadst.bad{background:var(--ink);color:var(--on-ink);font-weight:600}
@@ -413,7 +414,7 @@ table.grid th.td{background:var(--hover)}
 <!-- 관리 -->
 <section class="view" id="v-admin">
   <div class="page wide">
-    <div><h1>관리</h1><p id="admMeta"></p></div>
+    <div><h1>관리</h1><p id="admMeta"></p><p class="adm-asof"><b id="admAsof"></b> <button class="btn" id="admRefresh" type="button">새로고침</button></p></div>
     <div class="note" id="admNote" hidden></div>
     <div class="adm-cards" id="admCards"></div>
     <div class="filters">
@@ -919,9 +920,10 @@ const hasProblem = a => ["calls", "sms", "rec"].some(k => a[k].state !== "ok" ||
 function drawAdmin() {
   const meta = $("admMeta"), note = $("admNote");
   if (!uploads) { meta.textContent = ""; note.hidden = false; note.textContent = "아직 업로드 현황이 없어요. 다음 일일 적재(매일 오전 8시) 뒤에 생겨요."; $("admCards").innerHTML = ""; $("admTable").innerHTML = ""; $("admGrid").innerHTML = ""; return; }
-  meta.textContent = `점검 ${fmtT(uploads.generated_at)} · 기준일(어제) ${uploads.yesterday} · 폰이 올리는 콜로그·문자 백업과 녹취를 점검해요`;
-  const stale = (Date.now() - new Date(uploads.generated_at.replace(" ", "T")).getTime()) / 3600e3 > 26;
-  note.hidden = !stale; if (stale) note.textContent = "점검한 지 26시간이 넘었어요. 오늘 아침 일일 적재가 실행되지 않았을 수 있어요(맨 위 적재 상태도 확인하세요).";
+  meta.textContent = `기준일(어제) ${uploads.yesterday} · 콜로그·문자는 30분마다, 녹취는 매일 아침 8시에 점검해요`;
+  $("admAsof").textContent = `집계 시점 ${fmtT(uploads.generated_at)}`;
+  const stale = (Date.now() - new Date(uploads.generated_at.replace(" ", "T")).getTime()) / 3600e3 > 2;
+  note.hidden = !stale; if (stale) note.textContent = "점검한 지 2시간이 넘었어요. 맥이 꺼져 있거나 갱신이 멈췄을 수 있어요(맨 위 적재 상태도 확인하세요).";
   const act = $("admActive").checked, prob = $("admProblem").checked;
   const base = uploads.agents.filter(a => a.active);
   $("admCards").innerHTML = ["calls", "sms", "rec"].map(k => {
@@ -953,6 +955,8 @@ function drawAdmin() {
   for (const kk of ["calls", "sms", "rec"]) $("gk-" + kk).setAttribute("aria-selected", kk === gridKind);
 }
 $("admActive").onchange = $("admProblem").onchange = () => drawAdmin();
+$("admRefresh").onclick = async () => { const b = $("admRefresh"); b.disabled = true; b.textContent = "불러오는 중…"; await loadUploads(); drawAdmin(); b.disabled = false; b.textContent = "새로고침"; };
+setInterval(() => { if (document.getElementById("v-admin").classList.contains("on") && !document.hidden) loadUploads().then(drawAdmin); }, 120000);
 for (const kk of ["calls", "sms", "rec"]) $("gk-" + kk).onclick = () => { gridKind = kk; drawAdmin(); };
 
 /* ---------- 데이터·API ---------- */
