@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "miso-analytics": {
+      "type": "stdio",
+      "command": "/Users/miso/.miso-mcp-venv/bin/python",
+      "args": [
+        "-m",
+        "cti.mcp_server"
+      ],
+      "env": {}
+    }
+  }
+}
