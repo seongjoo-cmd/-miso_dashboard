@@ -237,6 +237,7 @@ ol.click li::marker{color:var(--muted);font-weight:600}
 .page.wide{max-width:1280px}
 .page>*{flex:none}          /* 긴 화면에서 카드가 세로로 눌리지 않게 */
 .filters{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.leave-more>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--ink-2);padding:2px 0}
 .adm-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
 .scard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
 .scard h3{margin:0;font-size:13px;color:var(--muted);font-weight:600}
@@ -289,7 +290,7 @@ table.grid th.td{background:var(--hover)}
   <div class="brand"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 3h20a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H15l-7 5v-5H6a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4z" fill="var(--ink)"/><rect x="8" y="14.2" width="3.6" height="6.3" rx="1.1" fill="var(--panel)"/><rect x="14.2" y="10.2" width="3.6" height="10.3" rx="1.1" fill="var(--panel)"/><rect x="20.4" y="7" width="3.6" height="13.5" rx="1.1" fill="var(--panel)"/></svg>미소 분석</div>
   <a href="#/query" id="n-query">쿼리</a>
   <a href="#/saved" id="n-saved">저장한 쿼리</a>
-  <a href="#/data" id="n-data">데이터·API</a>
+  <a href="#/data" id="n-data">데이터·MCP</a>
   <a href="#/admin" id="n-admin">관리</a>
   <button class="btn" id="newQ" style="margin-left:10px" title="새 쿼리 만들기 (빈 에디터)">＋ 새 쿼리</button>
   <span class="sp"></span>
@@ -368,31 +369,28 @@ table.grid th.td{background:var(--hover)}
   </div>
 </section>
 
-<!-- 데이터·API -->
+<!-- 데이터·MCP -->
 <section class="view" id="v-data">
   <div class="page">
-    <div><h1>데이터·API</h1><p id="dataMeta"></p></div>
-    <div class="note"><b>화면에서 쓰는 것은 로그인만 하면 돼요.</b> 아래 3단계는 파이썬·터미널 같은 <b>프로그램에서 데이터를 받아 쓸 때만</b> 필요해요.</div>
+    <div><h1>데이터·MCP</h1><p id="dataMeta"></p></div>
+    <div class="note"><b>화면에서 쓰는 것은 로그인만 하면 돼요.</b> 아래 MCP 연결은 <b>Claude Code 같은 AI 도구에서 이 데이터를 바로 물어볼 때만</b> 필요해요.</div>
     <div><h2>데이터 파일</h2><p style="margin-bottom:10px">표 이름을 누르면 설명과 열 목록, 미리보기가 열려요.</p><div class="card list" id="fileList"></div></div>
     <div>
-      <h2>API 키</h2>
-      <p style="margin-bottom:10px">파이썬·터미널 같은 프로그램에서 데이터를 받아 쓸 때 필요한 열쇠예요. 버튼 한 번이면 만들어져요.</p>
+      <h2>MCP로 Claude에 연결</h2>
+      <p style="margin-bottom:10px">연결하면 Claude 에게 "어제 에이전트별 업로드 현황 보여줘"처럼 말로 물어볼 수 있어요. 읽기만 되고, 고객 전체 번호는 들어 있지 않아요.</p>
       <div class="card keybox">
-        <div class="row"><label style="flex:1;min-width:200px">키 이름 (어디에 쓰는지)<input id="keyName" placeholder="예: 내 노트북" maxlength="40" autocomplete="off"></label><button class="btn" id="issue">새 키 발급</button></div>
-        <div class="keynew" id="keyNew" hidden>
-          <div class="okmsg">✓ 발급됐어요</div>
-          <div class="code-wrap"><pre class="code" id="keyText"></pre><button class="btn line" id="copyKey">복사</button></div>
-          <p class="warn">이 키는 지금 한 번만 보여요. 복사해서 안전한 곳에 두세요. 잃어버리면 폐기하고 새로 발급하세요.</p>
-        </div>
-        <div class="hint" id="keyMsg"></div>
-        <div class="list" id="keyList"></div>
+        <ol class="click">
+          <li><b>준비 (한 번만)</b> — 터미널에서 파이썬 환경에 DuckDB 를 깔아요.
+            <div class="code-wrap"><pre class="code" id="mcpSetup">python3 -m venv ~/.miso-mcp-venv
+~/.miso-mcp-venv/bin/pip install duckdb</pre><button class="btn line" data-copy="mcpSetup">복사</button></div></li>
+          <li><b>연결</b> — miso_dashboard 폴더 안에서 한 줄만 실행해요.
+            <div class="code-wrap"><pre class="code" id="mcpAdd">claude mcp add miso-analytics -- ~/.miso-mcp-venv/bin/python -m cti.mcp_server</pre><button class="btn line" data-copy="mcpAdd">복사</button></div>
+            <p class="hint">폴더에 이미 <span class="mono">.mcp.json</span> 이 있으면 이 단계는 건너뛰어도 돼요. Claude Code 를 다시 켜고 <span class="mono">/mcp</span> 에서 <span class="mono">miso-analytics</span> 를 켜 주세요.</p></li>
+          <li><b>데이터 위치</b> — 매일 적재가 도는 맥은 따로 할 게 없어요. 다른 컴퓨터는 위 데이터 파일(표별 파일과 <span class="mono">uploads.json</span>·<span class="mono">status.json</span>)을 한 폴더에 받고 그 폴더를 알려 줘요.
+            <div class="code-wrap"><pre class="code" id="mcpEnv">claude mcp add miso-analytics -e MISO_SITE_DATA=/받은/폴더 -- ~/.miso-mcp-venv/bin/python -m cti.mcp_server</pre><button class="btn line" data-copy="mcpEnv">복사</button></div></li>
+        </ol>
+        <p class="hint" style="margin-top:12px">쓸 수 있는 것: 적재 상태, 표 목록, SQL 조회(SELECT만), 상담원별 업로드 현황·상세, 업로드 요약, 휴무 대조.</p>
       </div>
-    </div>
-    <div>
-      <h2>쓰는 방법</h2>
-      <div class="seg" role="tablist" style="margin-bottom:10px"><button role="tab" id="ct-curl" aria-selected="true">터미널 (curl)</button><button role="tab" id="ct-py" aria-selected="false">파이썬</button></div>
-      <div class="code-wrap"><pre class="code" id="exCode"></pre><button class="btn line" id="copyCode">복사</button></div>
-      <p class="hint" style="margin-top:10px">표 목록은 <span class="mono">/api/v1/tables</span> 로 볼 수 있어요. 키는 90일 뒤 저절로 없어지고, 최대 5개까지 만들 수 있어요. 키를 쓰는 사람은 이 사이트를 볼 수 있는 두 사람뿐이에요.</p>
     </div>
   </div>
   <div class="page" style="padding-top:0" id="account" hidden>
@@ -916,6 +914,18 @@ function rangesOf(list) {                       // ["11-22","11-23","11-25"] →
   while (i < list.length) { let j = i; while (j + 1 < list.length && (new Date(list[j + 1]) - new Date(list[j])) === 86400000) j++; out.push(i === j ? mdate(list[i]) : `${mdate(list[i])}~${mdate(list[j])}`); i = j + 1; }
   return out.join(", ");
 }
+let leaveOpen = false;                           // 2분마다 다시 그려도 펼친 상태를 기억한다
+function leaveCard(l) {                          // 녹취 누락 vs 근무표 휴무. '건' = 상담원 1명의 하루(주말 포함)
+  if (!l) return "";
+  const off = Object.entries(l.off).map(([k, v]) => `${k} ${v}`).join(", ");
+  const g = {}; l.items.forEach(i => (g[i.name] = g[i.name] || []).push(i));
+  const names = Object.keys(g).sort((x, y) => g[y].length - g[x].length || x.localeCompare(y));
+  const chip = i => `<span class="gap">${mdate(i.date)}(${dowK(i.date)})<i>${html(i.edu ? "교육" : i.cell)}</i></span>`;
+  const tbl = names.length ? `<details class="leave-more"${leaveOpen ? " open" : ""} ontoggle="leaveOpen=this.open"><summary>상담원별 누락 날짜 보기 (${names.length}명, ${l.unexplained}건)</summary><table class="adm" style="margin-top:8px"><thead><tr><th>상담원</th><th>근무인데 녹취 0건인 날 (칸 값: 근무표에 적힌 값)</th><th>건</th></tr></thead><tbody>${names.map(n => `<tr><td><b>${html(n)}</b></td><td class="miss">${g[n].map(chip).join("")}</td><td>${g[n].length}</td></tr>`).join("")}</tbody></table></details>` : "";
+  return `<div class="scard" style="grid-column:1/-1"><h3>녹취 누락 vs 근무표 휴무 (${mdate(l.since)}~ 주말 포함, 1건 = 상담원 1명의 하루)</h3>
+    <div class="nums"><div><b>${l.explained}</b><span>휴무로 설명${l.rate == null ? "" : ` (${l.rate}%)`}</span></div><div class="${l.unexplained ? "bad" : ""}"><b>${l.unexplained}</b><span>근무인데 누락${l.unexplained_edu ? ` (교육 ${l.unexplained_edu})` : ""}</span></div></div>
+    <small class="mut">휴무로 설명 내역: ${off}. 근무표는 계획이라 실제와 다를 수 있어요.</small>${tbl}</div>`;
+}
 const hasProblem = a => ["calls", "sms", "rec"].some(k => a[k].state !== "ok" || a[k].missing.length);
 function drawAdmin() {
   const meta = $("admMeta"), note = $("admNote");
@@ -929,7 +939,7 @@ function drawAdmin() {
   $("admCards").innerHTML = ["calls", "sms", "rec"].map(k => {
     const c = { ok: 0, late: 0, stopped: 0, none: 0 }; base.forEach(a => c[a[k].state]++);
     return `<div class="scard"><h3>${KIND[k]} (활동 ${base.length}명)</h3><div class="nums"><div><b>${c.ok}</b><span>정상</span></div><div class="${c.late ? "bad" : ""}"><b>${c.late}</b><span>지연</span></div><div class="${c.stopped ? "bad" : ""}"><b>${c.stopped}</b><span>중단</span></div><div class="${c.none ? "bad" : ""}"><b>${c.none}</b><span>없음</span></div></div></div>`;
-  }).join("");
+  }).join("") + leaveCard(uploads.leave_check);
   const rows = uploads.agents.filter(a => (!act || a.active) && (!prob || hasProblem(a)));
   const lastTxt = (x, withData) => `${pill(x.state)}<small>${x.last ? "마지막 " + fmtT(x.last) : "올라온 파일 없음"}${x.incomplete_latest ? " · 최신 파일이 불완전" : ""}</small>`;
   const gapTxt = g => g.from === g.to ? mdate(g.from) : `${mdate(g.from)}~${mdate(g.to)}`;
@@ -959,27 +969,18 @@ $("admRefresh").onclick = async () => { const b = $("admRefresh"); b.disabled = 
 setInterval(() => { if (document.getElementById("v-admin").classList.contains("on") && !document.hidden) loadUploads().then(drawAdmin); }, 120000);
 for (const kk of ["calls", "sms", "rec"]) $("gk-" + kk).onclick = () => { gridKind = kk; drawAdmin(); };
 
-/* ---------- 데이터·API ---------- */
+/* ---------- 데이터·MCP ---------- */
 function drawData() {
   const total = Object.values(manifest.tables).reduce((sum, t) => sum + t.mb, 0);
   $("dataMeta").textContent = `마지막 갱신 ${manifest.built_at} · 표 ${Object.keys(manifest.tables).length}개 · 합계 ${total.toFixed(1)}MB · 고객 전체 번호는 들어 있지 않아요`;
   $("fileList").innerHTML = Object.entries(manifest.tables).map(([t, i]) => `<div class="item"><div class="grow"><button class="linkish" data-t="${html(t)}"><b class="mono" style="font-weight:600">${html(t)}</b><span>${html(dtab(t).title || "")}</span></button><small>${i.rows.toLocaleString()}행${i.period ? " · " + i.period[0] + " ~ " + i.period[1] : ""} · ${i.mb}MB</small></div><a class="btn line" href="data/${html(t)}.parquet" download>받기</a></div>`).join("");
   $("fileList").querySelectorAll("[data-t]").forEach(b => b.onclick = () => openTable(b.dataset.t));
-  drawCode(); loadKeys();
 }
-let codeTab = "curl", lastKey = "";
-function drawCode() {
-  const key = lastKey || "<발급받은 API 키>", base = location.origin + "/api/v1";
-  $("exCode").textContent = codeTab === "curl"
-    ? `curl -H "Authorization: Bearer ${key}" \\\n     -o order_funnel.parquet \\\n     ${base}/data/order_funnel.parquet`
-    : `import duckdb, requests\n\nKEY = "${key}"\nBASE = "${base}"\nH = {"Authorization": f"Bearer {KEY}"}\n\ndb = duckdb.connect()\nfor t in ["agents", "order_funnel"]:\n    r = requests.get(f"{BASE}/data/{t}.parquet", headers=H)\n    r.raise_for_status()\n    open(f"{t}.parquet", "wb").write(r.content)\n    db.execute(f"CREATE VIEW {t} AS SELECT * FROM '{t}.parquet'")\n\nprint(db.execute("SELECT status, count(*) FROM order_funnel GROUP BY 1").df())`;
-  $("ct-curl").setAttribute("aria-selected", codeTab === "curl"); $("ct-py").setAttribute("aria-selected", codeTab === "py");
-}
-$("ct-curl").onclick = () => { codeTab = "curl"; drawCode(); };
-$("ct-py").onclick = () => { codeTab = "py"; drawCode(); };
-$("copyCode").onclick = async () => { try { await navigator.clipboard.writeText($("exCode").textContent); toast("복사했어요"); } catch { toast("복사하지 못했어요"); } };
+document.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => {
+  try { await navigator.clipboard.writeText($(b.dataset.copy).textContent); toast("복사했어요"); } catch { toast("복사하지 못했어요"); }
+});
 
-/* ---------- API 키 발급 ---------- */
+/* ---------- 서버 호출(비밀번호 변경용) ---------- */
 async function keyApi(method, path, body) {
   try {
     const r = await fetch(path, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
@@ -987,27 +988,6 @@ async function keyApi(method, path, body) {
     return { ok: r.ok, status: r.status, json: j };
   } catch { return { ok: false, status: 0, json: null }; }
 }
-async function loadKeys() {
-  const r = await keyApi("GET", "/api/keys");
-  if (!r.json || (r.status !== 200 && r.status !== 403)) { $("keyMsg").textContent = "키 발급은 배포된 사이트에서만 쓸 수 있어요. 지금 화면은 로컬 미리보기예요."; $("issue").disabled = true; $("keyList").innerHTML = ""; return; }
-  if (!r.ok) { $("keyMsg").textContent = r.json.error || "키를 발급할 수 없어요."; $("issue").disabled = true; $("keyList").innerHTML = ""; return; }
-  $("issue").disabled = false; $("keyMsg").textContent = r.json.keys.length ? "" : "아직 만든 키가 없어요.";
-  $("keyList").innerHTML = r.json.keys.map(k => `<div class="item"><div class="grow"><b>${html(k.name)}</b><small><span class="mono">${html(k.prefix)}</span> · 만든 날 ${html(k.created.slice(0, 10))} · 만료 ${html(k.expires.slice(0, 10))}</small></div><button class="btn line" data-r="${html(k.id)}">폐기</button></div>`).join("");
-  $("keyList").querySelectorAll("[data-r]").forEach(b => b.onclick = async () => {
-    if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "한 번 더 누르면 폐기"; setTimeout(() => { b.dataset.armed = ""; b.textContent = "폐기"; }, 3000); return; }
-    const d = await keyApi("DELETE", "/api/keys/" + encodeURIComponent(b.dataset.r));
-    toast(d.ok ? "키를 폐기했어요" : (d.json && d.json.error) || "폐기하지 못했어요"); loadKeys();
-  });
-}
-$("issue").onclick = async () => {
-  $("issue").disabled = true;
-  const r = await keyApi("POST", "/api/keys", { name: $("keyName").value });
-  if (r.ok) { lastKey = r.json.key; $("keyText").textContent = lastKey; $("keyNew").hidden = false; $("keyName").value = ""; toast("API 키가 발급됐어요"); drawCode(); }
-  else $("keyMsg").textContent = (r.json && r.json.error) || "발급하지 못했어요";
-  await loadKeys();
-};
-$("copyKey").onclick = async () => { try { await navigator.clipboard.writeText($("keyText").textContent); toast("키를 복사했어요"); } catch { toast("복사하지 못했어요"); } };
-
 /* ---------- 시작 ---------- */
 boot().then(() => {
   loadMe();
